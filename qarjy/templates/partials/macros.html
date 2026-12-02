@@ -1,0 +1,113 @@
+{# ── Reusable Material 3 components ─────────────────────────────────────── #}
+
+{% macro icon(name, cls='') -%}
+<span class="msr {{ cls }}" aria-hidden="true">{{ name }}</span>
+{%- endmacro %}
+
+{% macro logo(id='lg', size=36) -%}
+<svg class="brand-mark" width="{{ size }}" height="{{ size }}" viewBox="0 0 40 40" aria-hidden="true">
+  <defs>
+    <linearGradient id="{{ id }}" x1="4" y1="6" x2="36" y2="34" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4285F4"/><stop offset=".55" stop-color="#9B72CB"/><stop offset="1" stop-color="#D96570"/>
+    </linearGradient>
+  </defs>
+  <circle cx="18" cy="18" r="11.5" fill="none" stroke="url(#{{ id }})" stroke-width="5"/>
+  <path d="M30 21.5c.7 4 2.6 5.8 6.5 6.5-3.9.7-5.8 2.5-6.5 6.5-.7-4-2.6-5.8-6.5-6.5 3.9-.7 5.8-2.5 6.5-6.5z" fill="url(#{{ id }})"/>
+</svg>
+{%- endmacro %}
+
+{% macro sparkle(id='sp') -%}
+<svg class="spark" viewBox="0 0 32 32" aria-hidden="true">
+  <defs>
+    <linearGradient id="{{ id }}" x1="2" y1="4" x2="30" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4285F4"/><stop offset=".5" stop-color="#9B72CB"/><stop offset="1" stop-color="#D96570"/>
+    </linearGradient>
+  </defs>
+  <path d="M16 2c1.2 7.4 4.6 10.8 14 14-9.4 3.2-12.8 6.6-14 14-1.2-7.4-4.6-10.8-14-14 9.4-3.2 12.8-6.6 14-14z" fill="url(#{{ id }})"/>
+</svg>
+{%- endmacro %}
+
+{% macro cat_avatar(icon_name, color, cls='') -%}
+<span class="cat-avatar {{ cls }}" style="--c: {{ color }}">{{ icon(icon_name) }}</span>
+{%- endmacro %}
+
+{% macro amount(value, type, cls='') -%}
+<span class="amount {{ type }} {{ cls }}">{{ (value if type == 'income' else -value) | money(sign=True) }}</span>
+{%- endmacro %}
+
+{# Outlined text field with floating label, inline error and helper text #}
+{% macro field(name, label, form, errors, type='text', lead=None, suffix=None, help=None,
+               required=False, attrs='', cls='', static=False, textarea=False) -%}
+{% set err = errors.get(name) %}
+<div class="field {{ cls }} {{ 'invalid' if err }}" data-field="{{ name }}">
+  <div class="field-box {{ 'static' if static }}">
+    {% if lead %}{{ icon(lead) }}{% endif %}
+    {% if textarea %}
+    <textarea class="field-input" id="f-{{ name }}" name="{{ name }}" placeholder=" " {{ 'required' if required }} {{ attrs|safe }}
+      aria-invalid="{{ 'true' if err else 'false' }}" aria-describedby="h-{{ name }}">{{ form.get(name) or '' }}</textarea>
+    {% else %}
+    <input class="field-input" id="f-{{ name }}" name="{{ name }}" type="{{ type }}" placeholder=" "
+      value="{{ form.get(name) if form.get(name) is not none else '' }}" {{ 'required' if required }} {{ attrs|safe }}
+      aria-invalid="{{ 'true' if err else 'false' }}" aria-describedby="h-{{ name }}">
+    {% endif %}
+    <label class="field-label" for="f-{{ name }}">{{ label }}{{ ' *' if required }}</label>
+    {% if suffix %}<span class="suffix">{{ suffix }}</span>{% endif %}
+  </div>
+  <div class="supporting" id="h-{{ name }}">
+    <span class="field-error">{{ icon('error', 'xs fill') }}<span class="msg">{{ err or '' }}</span></span>
+    {% if help %}<span class="field-help">{{ help }}</span>{% endif %}
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro field_error(name, errors) -%}
+<div class="supporting" id="h-{{ name }}">
+  <span class="field-error">{{ icon('error', 'xs fill') }}<span class="msg">{{ errors.get(name) or '' }}</span></span>
+</div>
+{%- endmacro %}
+
+{% macro delete_button(url, title, text, cls='icon-btn sm danger', label=None) -%}
+<button type="button" class="{{ cls }} state" data-delete="{{ url }}" data-title="{{ title }}"
+        data-text="{{ text }}" title="Удалить" aria-label="Удалить">
+  {{ icon('delete') }}{% if label %}<span>{{ label }}</span>{% endif %}
+</button>
+{%- endmacro %}
+
+{% macro month_switch(endpoint, title, prev, next, current) -%}
+<div class="month-switch" role="group" aria-label="Выбор месяца">
+  <a class="icon-btn state" href="{{ url_for(endpoint, month=prev) }}" aria-label="Предыдущий месяц">{{ icon('chevron_left') }}</a>
+  <span class="label">{{ title }}</span>
+  <a class="icon-btn state" {% if next %}href="{{ url_for(endpoint, month=next) }}"{% else %}aria-disabled="true"{% endif %} aria-label="Следующий месяц">{{ icon('chevron_right') }}</a>
+</div>
+{%- endmacro %}
+
+{% macro empty(icon_name, title, text, href=None, button=None) -%}
+<div class="empty">
+  <div class="art">{{ icon(icon_name) }}</div>
+  <h3>{{ title }}</h3>
+  <p>{{ text }}</p>
+  {% if href %}<a class="btn btn-filled state" href="{{ href }}">{{ icon('add') }}{{ button }}</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro csrf() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- endmacro %}
+
+{% macro tx_row(t, next_url='') -%}
+<div class="list-item" data-href="{{ url_for('transactions.edit', tx_id=t.id, next=next_url) }}">
+  {{ cat_avatar(t.icon, t.color) }}
+  <div class="li-main">
+    <div class="li-title">{{ t.description }}</div>
+    <div class="li-sub"><span>{{ t.category }}</span><i class="dot"></i><span>{{ t.account }}</span>{% if t.note %}<i class="dot"></i><span>{{ t.note }}</span>{% endif %}</div>
+  </div>
+  <div class="li-actions">
+    <a class="icon-btn sm state" href="{{ url_for('transactions.edit', tx_id=t.id, next=next_url) }}" title="Изменить" aria-label="Изменить">{{ icon('edit') }}</a>
+    {{ delete_button(url_for('transactions.delete', tx_id=t.id, next=next_url), 'Удалить операцию?',
+                     '«' ~ t.description ~ '» на ' ~ (t.amount|money) ~ ' будет удалена из базы данных без возможности восстановления.') }}
+  </div>
+  <div class="li-trail">
+    {{ amount(t.amount, t.type, 'amount-chip' if t.type == 'income') }}
+  </div>
+</div>
+{%- endmacro %}

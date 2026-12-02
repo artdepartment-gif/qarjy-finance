@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% import 'partials/macros.html' as ui with context %}
+{% block title %}{{ code }} — {{ title }}{% endblock %}
+{% block content %}
+<section class="error-page">
+  <div>
+    <div class="error-code"><span class="gemini-text">{{ code }}</span></div>
+    <h1>{{ title }}</h1>
+    <p>{{ text }}</p>
+    <div class="chip-row" style="justify-content:center">
+      <a class="btn btn-outlined state" href="javascript:history.back()">{{ ui.icon('arrow_back') }}Назад</a>
+      <a class="btn btn-gemini state" href="{{ url_for('dashboard.index') }}">{{ ui.icon('home') }}На главную</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,120 @@
+{% import 'partials/macros.html' as ui with context %}
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}Qarjy{% endblock %} · Qarjy — личные финансы</title>
+  <meta name="description" content="Qarjy — система управления личными финансами: доходы, расходы, счета и бюджеты.">
+  <meta name="theme-color" content="#F8FAFD" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131314" media="(prefers-color-scheme: dark)">
+  <script>
+    /* apply theme before paint to avoid flashing */
+    (function () {
+      try {
+        var t = localStorage.getItem('qarjy-theme');
+        if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/material-symbols-rounded.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+{% set bp = request.blueprint %}
+{% set nav = [
+  ('dashboard', 'dashboard.index', 'space_dashboard', 'Обзор'),
+  ('transactions', 'transactions.index', 'receipt_long', 'Операции'),
+  ('categories', 'categories.index', 'category', 'Категории'),
+  ('accounts', 'accounts.index', 'account_balance_wallet', 'Счета'),
+  ('budgets', 'budgets.index', 'donut_large', 'Бюджеты'),
+] %}
+<div class="app">
+  <div class="brand-cell">
+    <a class="brand" href="{{ url_for('dashboard.index') }}" aria-label="Qarjy — на главную">{{ ui.logo('lg-rail', 40) }}</a>
+  </div>
+
+  <header class="topbar">
+    <a class="brand top-mobile" href="{{ url_for('dashboard.index') }}">
+      {{ ui.logo('lg-top') }}
+      <span class="brand-name">Qarjy</span>
+    </a>
+    <a class="brand top-desktop" href="{{ url_for('dashboard.index') }}" tabindex="-1">
+      <span class="brand-name">Qarjy<small>Personal Finance</small></span>
+    </a>
+    <form class="searchbar" action="{{ url_for('transactions.index') }}" role="search">
+      {{ ui.icon('search') }}
+      <input type="search" name="q" value="{{ request.args.get('q', '') if bp == 'transactions' else '' }}"
+             placeholder="Поиск по операциям" aria-label="Поиск по операциям" maxlength="100">
+      <kbd class="muted body-sm" style="padding:0 8px">/</kbd>
+    </form>
+    <div class="topbar-actions">
+      <button class="icon-btn state" id="theme-toggle" type="button" aria-label="Сменить тему" title="Сменить тему">
+        {{ ui.icon('dark_mode') }}
+      </button>
+      <div class="avatar" title="Личный профиль"><span>{{ ui.icon('person', 'fill') }}</span></div>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="Основная навигация">
+    <a class="fab rail-fab state" href="{{ url_for('transactions.create') }}" title="Новая операция" aria-label="Новая операция">{{ ui.icon('add') }}</a>
+    {% for key, endpoint, ic, label in nav %}
+    <a class="rail-item {{ 'active' if bp == key }}" href="{{ url_for(endpoint) }}" {% if bp == key %}aria-current="page"{% endif %}>
+      <span class="indicator">{{ ui.icon(ic) }}</span>{{ label }}
+    </a>
+    {% endfor %}
+    <div class="rail-spacer"></div>
+  </nav>
+
+  <main class="main" id="main">
+    <div class="page">
+      {% block content %}{% endblock %}
+      <footer class="footer">
+        <span><span class="g-dots"><i style="background:#4285F4"></i><i style="background:#EA4335"></i><i style="background:#FBBC04"></i><i style="background:#34A853"></i></span>Qarjy · Personal Finance Management System</span>
+        <span>Flask · SQLite · Material Design 3</span>
+      </footer>
+    </div>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Навигация">
+    {% for key, endpoint, ic, label in nav %}
+    <a class="rail-item {{ 'active' if bp == key }}" href="{{ url_for(endpoint) }}">
+      <span class="indicator">{{ ui.icon(ic) }}</span>{{ label }}
+    </a>
+    {% endfor %}
+  </nav>
+  {% if bp != 'transactions' or request.endpoint == 'transactions.index' %}
+  <a class="fab mobile-fab state" href="{{ url_for('transactions.create') }}" aria-label="Новая операция">{{ ui.icon('add') }}</a>
+  {% endif %}
+</div>
+
+<div class="snackbar-host" aria-live="polite">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="snackbar {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">
+    {{ ui.icon('check_circle' if category == 'success' else ('error' if category == 'error' else 'info'), 'lead fill') }}
+    <span class="text">{{ message }}</span>
+    <button class="icon-btn sm state" type="button" data-dismiss aria-label="Закрыть">{{ ui.icon('close') }}</button>
+  </div>
+  {% endfor %}
+</div>
+
+<dialog class="md-dialog" id="confirm-dialog" aria-labelledby="cd-title">
+  <form method="post" id="confirm-form">
+    {{ ui.csrf() }}
+    {{ ui.icon('delete_forever', 'd-icon') }}
+    <h2 id="cd-title">Удалить?</h2>
+    <p id="cd-text"></p>
+    <div class="d-actions">
+      <button type="button" class="btn btn-text state" data-close>Отмена</button>
+      <button type="submit" class="btn btn-danger state">{{ ui.icon('delete') }}Удалить</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
