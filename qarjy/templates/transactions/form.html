@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% import 'partials/macros.html' as ui with context %}
+{% block title %}{{ 'Изменить операцию' if tx else 'Новая операция' }}{% endblock %}
+{% block content %}
+{% set current_cat = (form.get('category_id') or '')|string %}
+{% set cur_type = form.get('type') or (categories|selectattr('id', 'equalto', current_cat|int)|map(attribute='type')|first) or 'expense' %}
+
+<div class="page-head">
+  <div>
+    <a class="back-link" href="{{ request.args.get('next') or url_for('transactions.index') }}">{{ ui.icon('arrow_back', 'sm') }}Операции</a>
+    <h1>{{ 'Изменить операцию' if tx else 'Новая операция' }}</h1>
+    <p class="sub">{{ 'Изменения сохранятся в базе данных' if tx else 'Запишите доход или расход — он сразу попадёт в базу данных' }}</p>
+  </div>
+</div>
+
+<div class="form-layout">
+  <form class="card form-card" method="post" novalidate data-validate id="tx-form">
+    {{ ui.csrf() }}
+    <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+
+    {% if errors %}
+    <div class="banner" role="alert">
+      {{ ui.icon('error', 'fill') }}
+      <div><b>Не удалось сохранить</b>
+        <ul>{% for msg in errors.values() %}<li>{{ msg }}</li>{% endfor %}</ul>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="form-section">
+      <div class="segmented" role="radiogroup" aria-label="Тип операции">
+        <label><input type="radio" name="type" value="expense" {{ 'checked' if cur_type == 'expense' }}>{{ ui.icon('check', 'check') }}{{ ui.icon('north_east', 'sm') }}Расход</label>
+        <label><input type="radio" name="type" value="income" {{ 'checked' if cur_type == 'income' }}>{{ ui.icon('check', 'check') }}{{ ui.icon('south_west', 'sm') }}Доход</label>
+      </div>
+    </div>
+
+    <div class="form-section field amount-hero {{ 'invalid' if errors.amount }}" data-field="amount">
+      <label class="visually-hidden" for="f-amount">Сумма</label>
+      <div class="amount-wrap">
+        <input id="f-amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0"
+               value="{{ form.get('amount') or '' }}" required data-type="amount" {{ 'autofocus' if not tx }}
+               aria-invalid="{{ 'true' if errors.amount else 'false' }}" aria-describedby="h-amount">
+        <span class="currency">₸</span>
+      </div>
+      <div class="underline"></div>
+      <div class="supporting" id="h-amount">
+        <span class="field-error">{{ ui.icon('error', 'xs fill') }}<span class="msg">{{ errors.amount or '' }}</span></span>
+        <span class="field-help">Сумма в тенге, до двух знаков после запятой</span>
+      </div>
+    </div>
+
+    <div class="form-section form-grid">
+      {{ ui.field('description', 'Описание', form, errors, required=True, lead='edit_note',
+                  attrs='maxlength="120" minlength="2" autocomplete="off"', help='Например: «Magnum» или «Зарплата за ноябрь»', cls='span-2') }}
+      {{ ui.field('date', 'Дата', form, errors, type='date', required=True, static=True,
+                  attrs='min="2000-01-01"', lead='calendar_today') }}
+      <div class="field">
+        <div class="field-box static">
+          {{ ui.icon('event_repeat') }}
+          <div class="chip-row" style="padding:0 12px;flex-wrap:nowrap;overflow-x:auto">
+            <button type="button" class="chip assist state" data-date-offset="0">Сегодня</button>
+            <button type="button" class="chip assist state" data-date-offset="-1">Вчера</button>
+          </div>
+          <span class="field-label">Быстрый выбор даты</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section field {{ 'invalid' if errors.category_id }}" data-field="category_id">
+      <span class="field-legend">Категория *</span>
+      <div class="choice-grid" id="category-choices" role="radiogroup" aria-label="Категория">
+        {% for c in categories %}
+        <label class="choice" data-type="{{ c.type }}" {{ 'hidden' if c.type != cur_type }}>
+          <input type="radio" name="category_id" value="{{ c.id }}" {{ 'checked' if current_cat == c.id|string }} required>
+          {{ ui.cat_avatar(c.icon, c.color) }}<span>{{ c.name }}</span>
+          <span class="tick">{{ ui.icon('check') }}</span>
+        </label>
+        {% endfor %}
+        <a class="choice" href="{{ url_for('categories.create', next=request.full_path) }}" style="color:var(--md-primary);text-decoration:none;border-style:dashed">
+          <span class="cat-avatar" style="--c:var(--md-primary)">{{ ui.icon('add') }}</span><span>Новая категория</span>
+        </a>
+      </div>
+      {{ ui.field_error('category_id', errors) }}
+    </div>
+
+    <div class="form-section field {{ 'invalid' if errors.account_id }}" data-field="account_id">
+      <span class="field-legend">Счёт *</span>
+      <div class="choice-grid" role="radiogroup" aria-label="Счёт">
+        {% for a in accounts %}
+        <label class="choice">
+          <input type="radio" name="account_id" value="{{ a.id }}" {{ 'checked' if (form.get('account_id') or '')|string == a.id|string }} required>
+          {{ ui.cat_avatar(ACCOUNT_KINDS[a.kind].icon, a.color) }}<span>{{ a.name }}</span>
+          <span class="tick">{{ ui.icon('check') }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      {{ ui.field_error('account_id', errors) }}
+    </div>
+
+    <div class="form-section">
+      {{ ui.field('note', 'Заметка (необязательно)', form, errors, textarea=True, attrs='maxlength="500" rows="3"', help='До 500 символов') }}
+    </div>
+
+    <div class="form-actions">
+      {% if tx %}
+      {{ ui.delete_button(url_for('transactions.delete', tx_id=tx.id, next=request.args.get('next', '')), 'Удалить операцию?',
+                          '«' ~ tx.description ~ '» будет удалена из базы данных без возможности восстановления.', 'btn btn-text state', 'Удалить') }}
+      <span style="flex:1"></span>
+      {% endif %}
+      <a class="btn btn-outlined state" href="{{ request.args.get('next') or url_for('transactions.index') }}">Отмена</a>
+      <button class="btn btn-filled state" type="submit">{{ ui.icon('check') }}{{ 'Сохранить' if tx else 'Добавить' }}</button>
+    </div>
+  </form>
+
+  <aside class="card card-filled aside-card">
+    <div class="insights-head" style="margin-bottom:8px">{{ ui.sparkle('sp-form') }}<h2 class="title-lg">Подсказки</h2></div>
+    <div class="tips"><ul>
+      <li>{{ ui.icon('swap_vert') }}<span>Переключатель «Расход / Доход» показывает только подходящие категории.</span></li>
+      <li>{{ ui.icon('bolt') }}<span>Сумму можно писать с пробелами и запятой: <b>12 500,50</b>.</span></li>
+      <li>{{ ui.icon('verified') }}<span>Поля проверяются и в браузере, и на сервере — некорректные данные в базу не попадут.</span></li>
+      {% if tx %}<li>{{ ui.icon('history') }}<span>Создано: {{ tx.created_at[:16] }}<br>Изменено: {{ tx.updated_at[:16] }}</span></li>{% endif %}
+    </ul></div>
+  </aside>
+</div>
+{% endblock %}

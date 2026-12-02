@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% import 'partials/macros.html' as ui with context %}
+{% block title %}{{ 'Изменить счёт' if acc else 'Новый счёт' }}{% endblock %}
+{% block content %}
+{% set cur_color = (form.get('color') or '#4285F4')|upper %}
+{% set cur_kind = form.get('kind') or 'card' %}
+<div class="page-head">
+  <div>
+    <a class="back-link" href="{{ url_for('accounts.index') }}">{{ ui.icon('arrow_back', 'sm') }}Счета</a>
+    <h1>{{ 'Изменить счёт' if acc else 'Новый счёт' }}</h1>
+    <p class="sub">Карта, наличные, накопления или депозит — где лежат ваши деньги</p>
+  </div>
+</div>
+
+<div class="form-layout">
+  <form class="card form-card" method="post" novalidate data-validate>
+    {{ ui.csrf() }}
+    {% if errors %}
+    <div class="banner" role="alert">{{ ui.icon('error', 'fill') }}<div><b>Не удалось сохранить</b><ul>{% for m in errors.values() %}<li>{{ m }}</li>{% endfor %}</ul></div></div>
+    {% endif %}
+
+    <div class="form-section field {{ 'invalid' if errors.kind }}" data-field="kind">
+      <span class="field-legend">Тип счёта *</span>
+      <div class="choice-grid">
+        {% for key, k in ACCOUNT_KINDS.items() %}
+        <label class="choice">
+          <input type="radio" name="kind" value="{{ key }}" {{ 'checked' if cur_kind == key }} required data-preview="kind" data-icon="{{ k.icon }}" data-label="{{ k.label }}">
+          <span class="cat-avatar" style="--c: var(--md-primary)">{{ ui.icon(k.icon) }}</span><span>{{ k.label }}</span>
+          <span class="tick">{{ ui.icon('check') }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      {{ ui.field_error('kind', errors) }}
+    </div>
+
+    <div class="form-section form-grid">
+      {{ ui.field('name', 'Название счёта', form, errors, required=True, lead='badge',
+                  attrs='maxlength="40" minlength="2" autocomplete="off" data-preview="name"', help='Например: Kaspi Gold, Наличные') }}
+      {{ ui.field('initial_balance', 'Начальный баланс', form, errors, lead='account_balance', suffix='₸',
+                  attrs='inputmode="decimal" data-type="amount" data-allow-negative data-allow-zero data-preview="balance"', help='Сколько было на счёте при создании') }}
+    </div>
+
+    <div class="form-section field {{ 'invalid' if errors.color }}" data-field="color">
+      <span class="field-legend">Цвет карточки</span>
+      <div class="swatches">
+        {% for c in PALETTE %}
+        <label class="swatch" style="--c: {{ c }}" title="{{ c }}">
+          <input type="radio" name="color" value="{{ c }}" {{ 'checked' if c == cur_color }} data-preview="color">{{ ui.icon('check') }}
+        </label>
+        {% endfor %}
+      </div>
+      {{ ui.field_error('color', errors) }}
+    </div>
+
+    <div class="form-actions">
+      {% if acc %}
+      {{ ui.delete_button(url_for('accounts.delete', acc_id=acc.id), 'Удалить счёт?', 'Счёт «' ~ acc.name ~ '» будет удалён, если по нему нет операций.', 'btn btn-text state', 'Удалить') }}
+      <span style="flex:1"></span>
+      {% endif %}
+      <a class="btn btn-outlined state" href="{{ url_for('accounts.index') }}">Отмена</a>
+      <button class="btn btn-filled state" type="submit">{{ ui.icon('check') }}{{ 'Сохранить' if acc else 'Создать' }}</button>
+    </div>
+  </form>
+
+  <aside class="aside-card">
+    <article class="wallet" style="--c: {{ cur_color }}" id="acc-preview">
+      <div class="wallet-top"><span class="wallet-kind"><span class="msr" data-pv-kind-icon>{{ ACCOUNT_KINDS[cur_kind].icon }}</span><span data-pv-kind>{{ ACCOUNT_KINDS[cur_kind].label }}</span></span></div>
+      <div class="wallet-chip"></div>
+      <div class="wallet-name" data-pv-name>{{ form.get('name') or 'Новый счёт' }}</div>
+      <div class="wallet-balance" data-pv-balance>{{ form.get('initial_balance') or '0' }} ₸</div>
+      <div class="wallet-meta">Предпросмотр карточки</div>
+    </article>
+  </aside>
+</div>
+{% endblock %}

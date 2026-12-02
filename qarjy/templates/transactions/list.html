@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% import 'partials/macros.html' as ui with context %}
+{% block title %}Операции{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Операции</h1>
+    <p class="sub">Все доходы и расходы из базы данных · {{ stats.n }} {{ plural(stats.n, 'запись', 'записи', 'записей') }}{{ ' по фильтру' if active_filters }}</p>
+  </div>
+  <a class="fab extended state" href="{{ url_for('transactions.create', next=request.full_path) }}">{{ ui.icon('add') }}Новая операция</a>
+</div>
+
+<form class="card filters" method="get" action="{{ url_for('transactions.index') }}" id="filters">
+  <div class="filters-row">
+    <div class="field f-search">
+      <div class="field-box">{{ ui.icon('search') }}
+        <input class="field-input" id="f-q" name="q" type="search" placeholder=" " value="{{ filters.q }}" maxlength="100">
+        <label class="field-label" for="f-q">Поиск: описание, заметка, категория</label>
+      </div>
+    </div>
+    <div class="field">
+      <div class="field-box select static">
+        <select class="field-input" id="f-category" name="category" data-autosubmit>
+          <option value="">Все</option>
+          <optgroup label="Расходы">
+          {% for c in categories if c.type == 'expense' %}<option value="{{ c.id }}" {{ 'selected' if filters.category == c.id }}>{{ c.name }}</option>{% endfor %}
+          </optgroup>
+          <optgroup label="Доходы">
+          {% for c in categories if c.type == 'income' %}<option value="{{ c.id }}" {{ 'selected' if filters.category == c.id }}>{{ c.name }}</option>{% endfor %}
+          </optgroup>
+        </select>
+        <label class="field-label" for="f-category">Категория</label>
+      </div>
+    </div>
+    <div class="field">
+      <div class="field-box select static">
+        <select class="field-input" id="f-account" name="account" data-autosubmit>
+          <option value="">Все</option>
+          {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if filters.account == a.id }}>{{ a.name }}</option>{% endfor %}
+        </select>
+        <label class="field-label" for="f-account">Счёт</label>
+      </div>
+    </div>
+    <div class="field">
+      <div class="field-box static">
+        <input class="field-input" id="f-from" name="date_from" type="date" value="{{ filters.date_from }}" data-autosubmit>
+        <label class="field-label" for="f-from">С даты</label>
+      </div>
+    </div>
+    <div class="field">
+      <div class="field-box static">
+        <input class="field-input" id="f-to" name="date_to" type="date" value="{{ filters.date_to }}" data-autosubmit>
+        <label class="field-label" for="f-to">По дату</label>
+      </div>
+    </div>
+    <div class="field">
+      <div class="field-box select static">
+        <select class="field-input" id="f-sort" name="sort" data-autosubmit>
+          {% for key, label in sort_labels.items() %}<option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>{% endfor %}
+        </select>
+        <label class="field-label" for="f-sort">Сортировка</label>
+      </div>
+    </div>
+  </div>
+  <div class="filters-bottom">
+    <div class="chip-row" role="radiogroup" aria-label="Тип операции">
+      {% for value, label, ic in [('', 'Все', 'swap_vert'), ('expense', 'Расходы', 'north_east'), ('income', 'Доходы', 'south_west')] %}
+      <label class="chip state">
+        <input type="radio" name="type" value="{{ value }}" {{ 'checked' if filters.type == value }} data-autosubmit>
+        {{ ui.icon('check' if filters.type == value else ic) }}{{ label }}
+      </label>
+      {% endfor %}
+    </div>
+    <div class="chip-row">
+      {% if active_filters %}
+      <a class="btn btn-text state" href="{{ url_for('transactions.index') }}">{{ ui.icon('filter_alt_off') }}Сбросить <span class="badge">{{ active_filters }}</span></a>
+      {% endif %}
+      <button class="btn btn-tonal state" type="submit">{{ ui.icon('filter_list') }}Применить</button>
+    </div>
+  </div>
+</form>
+
+<div class="summary-strip">
+  <div class="card"><div class="k">Найдено</div><div class="v">{{ stats.n }} {{ plural(stats.n, 'операция', 'операции', 'операций') }}</div></div>
+  <div class="card"><div class="k">Доходы</div><div class="v" style="color:var(--income)">{{ stats.income|money(sign=True) }}</div></div>
+  <div class="card"><div class="k">Расходы</div><div class="v">{{ (-stats.expense)|money }}</div></div>
+</div>
+
+<section class="card" style="padding:8px 8px 16px">
+  {% if groups %}
+    {% for g in groups %}
+    <div class="day-group">
+      {% if g.date %}
+      <div class="day-head"><span>{{ g.date|rudate_long }}</span><span class="tabular">{{ g.net|money(sign=True) }}</span></div>
+      {% endif %}
+      <div class="list">
+        {% for t in g['items'] %}{{ ui.tx_row(t, request.full_path) }}{% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+
+    {% if pages > 1 %}
+    {% set qs = request.args.to_dict() %}
+    <nav class="pagination" aria-label="Страницы">
+      <a class="icon-btn state" {% if page > 1 %}href="{{ url_for('transactions.index', **dict(qs, page=page-1)) }}"{% else %}aria-disabled="true" style="opacity:.3"{% endif %} aria-label="Назад">{{ ui.icon('chevron_left') }}</a>
+      {% for p in range(1, pages + 1) %}
+        {% if p == 1 or p == pages or (p - page)|abs <= 1 %}
+        <a class="page-num state {{ 'current' if p == page }}" href="{{ url_for('transactions.index', **dict(qs, page=p)) }}">{{ p }}</a>
+        {% elif (p - page)|abs == 2 %}<span class="muted">…</span>{% endif %}
+      {% endfor %}
+      <a class="icon-btn state" {% if page < pages %}href="{{ url_for('transactions.index', **dict(qs, page=page+1)) }}"{% else %}aria-disabled="true" style="opacity:.3"{% endif %} aria-label="Вперёд">{{ ui.icon('chevron_right') }}</a>
+    </nav>
+    {% endif %}
+  {% elif active_filters %}
+    {{ ui.empty('search_off', 'Ничего не найдено', 'Попробуйте изменить запрос или сбросить фильтры.') }}
+    <div style="text-align:center;margin-top:-24px;padding-bottom:24px"><a class="btn btn-outlined state" href="{{ url_for('transactions.index') }}">Сбросить фильтры</a></div>
+  {% else %}
+    {{ ui.empty('receipt_long', 'Операций пока нет', 'Запишите первый доход или расход — он сохранится в базе данных.', url_for('transactions.create'), 'Новая операция') }}
+  {% endif %}
+</section>
+{% endblock %}

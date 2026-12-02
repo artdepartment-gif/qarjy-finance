@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% import 'partials/macros.html' as ui with context %}
+{% block title %}{{ 'Изменить категорию' if cat else 'Новая категория' }}{% endblock %}
+{% block content %}
+{% set cur_icon = form.get('icon') or 'category' %}
+{% set cur_color = (form.get('color') or '#4285F4')|upper %}
+<div class="page-head">
+  <div>
+    <a class="back-link" href="{{ request.args.get('next') or url_for('categories.index') }}">{{ ui.icon('arrow_back', 'sm') }}Категории</a>
+    <h1>{{ 'Изменить категорию' if cat else 'Новая категория' }}</h1>
+    <p class="sub">Название, тип, иконка и цвет — так категория будет выглядеть в списках и диаграммах</p>
+  </div>
+</div>
+
+<div class="form-layout">
+  <form class="card form-card" method="post" novalidate data-validate id="cat-form">
+    {{ ui.csrf() }}
+    <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+    {% if errors %}
+    <div class="banner" role="alert">{{ ui.icon('error', 'fill') }}<div><b>Не удалось сохранить</b><ul>{% for m in errors.values() %}<li>{{ m }}</li>{% endfor %}</ul></div></div>
+    {% endif %}
+
+    <div class="form-section field {{ 'invalid' if errors.type }}" data-field="type">
+      <div class="segmented" role="radiogroup" aria-label="Тип категории">
+        <label><input type="radio" name="type" value="expense" {{ 'checked' if form.get('type') == 'expense' }} required>{{ ui.icon('check', 'check') }}Расход</label>
+        <label><input type="radio" name="type" value="income" {{ 'checked' if form.get('type') == 'income' }} required>{{ ui.icon('check', 'check') }}Доход</label>
+      </div>
+      {{ ui.field_error('type', errors) }}
+    </div>
+
+    <div class="form-section">
+      {{ ui.field('name', 'Название', form, errors, required=True, lead='label',
+                  attrs='maxlength="40" minlength="2" autocomplete="off" data-preview="name"', help='От 2 до 40 символов, без повторов') }}
+    </div>
+
+    <div class="form-section field {{ 'invalid' if errors.icon }}" data-field="icon">
+      <span class="field-legend">Иконка</span>
+      <div class="icon-grid">
+        {% for ic in CATEGORY_ICONS %}
+        <label class="icon-choice" title="{{ ic }}">
+          <input type="radio" name="icon" value="{{ ic }}" {{ 'checked' if ic == cur_icon }} data-preview="icon">{{ ui.icon(ic) }}
+        </label>
+        {% endfor %}
+      </div>
+      {{ ui.field_error('icon', errors) }}
+    </div>
+
+    <div class="form-section field {{ 'invalid' if errors.color }}" data-field="color">
+      <span class="field-legend">Цвет</span>
+      <div class="swatches">
+        {% for c in PALETTE %}
+        <label class="swatch" style="--c: {{ c }}" title="{{ c }}">
+          <input type="radio" name="color" value="{{ c }}" {{ 'checked' if c == cur_color }} data-preview="color">{{ ui.icon('check') }}
+        </label>
+        {% endfor %}
+      </div>
+      {{ ui.field_error('color', errors) }}
+    </div>
+
+    <div class="form-actions">
+      {% if cat %}
+      {{ ui.delete_button(url_for('categories.delete', cat_id=cat.id), 'Удалить категорию?', 'Категория «' ~ cat.name ~ '» будет удалена, если к ней не привязаны операции.', 'btn btn-text state', 'Удалить') }}
+      <span style="flex:1"></span>
+      {% endif %}
+      <a class="btn btn-outlined state" href="{{ request.args.get('next') or url_for('categories.index') }}">Отмена</a>
+      <button class="btn btn-filled state" type="submit">{{ ui.icon('check') }}{{ 'Сохранить' if cat else 'Создать' }}</button>
+    </div>
+  </form>
+
+  <aside class="card card-filled aside-card">
+    <h2 class="title-md muted" style="margin-bottom:12px">Предпросмотр</h2>
+    <div class="preview-tile" id="cat-preview" style="background:var(--card)">
+      <span class="cat-avatar lg" style="--c: {{ cur_color }}" data-pv-avatar><span class="msr" data-pv-icon>{{ cur_icon }}</span></span>
+      <div class="li-main">
+        <div class="tile-name" data-pv-name>{{ form.get('name') or 'Название категории' }}</div>
+        <div class="tile-meta">так она будет выглядеть в списке</div>
+      </div>
+    </div>
+    <div class="chip-row" style="margin-top:16px">
+      <span class="chip assist" data-pv-chip><span class="swatch-dot" style="width:10px;height:10px;border-radius:50%;background:{{ cur_color }}" data-pv-dot></span><span data-pv-name>{{ form.get('name') or 'Категория' }}</span></span>
+    </div>
+  </aside>
+</div>
+{% endblock %}

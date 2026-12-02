@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% import 'partials/macros.html' as ui with context %}
+{% block title %}{{ 'Изменить бюджет' if budget else 'Новый бюджет' }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="back-link" href="{{ url_for('budgets.index') }}">{{ ui.icon('arrow_back', 'sm') }}Бюджеты</a>
+    <h1>{{ 'Бюджет «' ~ budget.name ~ '»' if budget else 'Новый бюджет' }}</h1>
+    <p class="sub">Один лимит на категорию — он действует каждый месяц</p>
+  </div>
+</div>
+
+<div class="form-layout">
+  <form class="card form-card" method="post" novalidate data-validate>
+    {{ ui.csrf() }}
+    {% if errors %}
+    <div class="banner" role="alert">{{ ui.icon('error', 'fill') }}<div><b>Не удалось сохранить</b><ul>{% for m in errors.values() %}<li>{{ m }}</li>{% endfor %}</ul></div></div>
+    {% endif %}
+
+    <div class="form-section field {{ 'invalid' if errors.category_id }}" data-field="category_id">
+      <span class="field-legend">Категория расходов *</span>
+      <div class="choice-grid">
+        {% for c in categories %}
+        <label class="choice">
+          <input type="radio" name="category_id" value="{{ c.id }}" {{ 'checked' if (form.get('category_id') or '')|string == c.id|string }} required>
+          {{ ui.cat_avatar(c.icon, c.color) }}<span>{{ c.name }}</span>
+          <span class="tick">{{ ui.icon('check') }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      {{ ui.field_error('category_id', errors) }}
+    </div>
+
+    <div class="form-section">
+      {{ ui.field('monthly_limit', 'Лимит в месяц', form, errors, required=True, lead='donut_large', suffix='₸',
+                  attrs='inputmode="decimal" data-type="amount"', help='Например: 50 000') }}
+      <div class="chip-row" style="margin-top:12px" aria-label="Быстрый выбор">
+        {% for v in [10000, 25000, 50000, 100000] %}
+        <button type="button" class="chip assist state" data-fill="#f-monthly_limit" data-value="{{ v }}">{{ v|money }}</button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="form-actions">
+      {% if budget %}
+      {{ ui.delete_button(url_for('budgets.delete', budget_id=budget.id), 'Удалить бюджет?', 'Лимит будет удалён. Операции категории останутся.', 'btn btn-text state', 'Удалить') }}
+      <span style="flex:1"></span>
+      {% endif %}
+      <a class="btn btn-outlined state" href="{{ url_for('budgets.index') }}">Отмена</a>
+      <button class="btn btn-filled state" type="submit">{{ ui.icon('check') }}{{ 'Сохранить' if budget else 'Создать' }}</button>
+    </div>
+  </form>
+  <aside class="card card-filled aside-card">
+    <div class="insights-head" style="margin-bottom:8px">{{ ui.sparkle('sp-b') }}<h2 class="title-lg">Как это работает</h2></div>
+    <div class="tips"><ul>
+      <li>{{ ui.icon('calendar_month') }}<span>Лимит сравнивается с расходами категории за каждый календарный месяц.</span></li>
+      <li>{{ ui.icon('warning') }}<span>При 80% использования бюджет помечается «Близко к лимиту».</span></li>
+      <li>{{ ui.icon('auto_awesome') }}<span>Превышения появляются в «Умной аналитике» на главной.</span></li>
+    </ul></div>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% import 'partials/macros.html' as ui with context %}
+{% block title %}Бюджеты{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Бюджеты</h1>
+    <p class="sub">Месячные лимиты по категориям расходов</p>
+  </div>
+  <div class="chip-row">
+    {{ ui.month_switch('budgets.index', month_title, prev_month, next_month, false) }}
+    {% if can_add %}<a class="fab extended state" href="{{ url_for('budgets.create') }}">{{ ui.icon('add') }}Бюджет</a>{% endif %}
+  </div>
+</div>
+
+{% if budgets %}
+<div class="summary-strip">
+  <div class="card"><div class="k">Потрачено из лимитов</div><div class="v">{{ summary.spent|money }} <span class="muted body-lg">/ {{ summary.limit|money }}</span></div>
+    <div class="progress {{ 'over' if summary.spent > summary.limit }}" style="margin-top:10px"><span style="--w: {{ [((summary.spent / summary.limit * 100) if summary.limit else 0), 100]|min }}%"></span></div></div>
+  <div class="card"><div class="k">Осталось</div><div class="v" style="{{ 'color:var(--md-error)' if summary.limit - summary.spent < 0 }}">{{ (summary.limit - summary.spent)|money }}</div></div>
+  <div class="card"><div class="k">Превышено</div><div class="v">{{ summary.over }} из {{ budgets|length }}</div></div>
+</div>
+
+<div class="budget-grid">
+  {% for b in budgets %}
+  {% set r = 38 %}{% set circ = 2 * 3.14159 * r %}
+  <article class="card budget-card">
+    <div class="budget-row">
+      <div class="budget-ring">
+        <svg viewBox="0 0 88 88"><circle class="track" cx="44" cy="44" r="{{ r }}"/>
+          <circle class="val" cx="44" cy="44" r="{{ r }}" stroke="{{ 'var(--md-error)' if b.status == 'over' else ('#F29900' if b.status == 'warn' else b.color) }}"
+                  stroke-dasharray="{{ circ }}" stroke-dashoffset="{{ circ }}" data-offset="{{ circ * (1 - ([b.used, 100]|min) / 100) }}"/></svg>
+        <span class="pct">{{ b.used }}%</span>
+      </div>
+      <div class="li-main">
+        <div style="display:flex;align-items:center;gap:8px">{{ ui.cat_avatar(b.icon, b.color) }}<span class="tile-name">{{ b.name }}</span></div>
+        <div style="margin-top:10px">
+          {% if b.status == 'over' %}<span class="pill over">{{ ui.icon('error') }}Превышен</span>
+          {% elif b.status == 'warn' %}<span class="pill warn">{{ ui.icon('warning') }}Близко к лимиту</span>
+          {% else %}<span class="pill ok">{{ ui.icon('check_circle') }}В норме</span>{% endif %}
+        </div>
+      </div>
+      <div class="tile-actions" style="align-self:flex-start">
+        <a class="icon-btn sm state" href="{{ url_for('budgets.edit', budget_id=b.id) }}" title="Изменить" aria-label="Изменить бюджет {{ b.name }}">{{ ui.icon('edit') }}</a>
+        {{ ui.delete_button(url_for('budgets.delete', budget_id=b.id), 'Удалить бюджет?', 'Лимит для «' ~ b.name ~ '» будет удалён. Операции категории останутся.') }}
+      </div>
+    </div>
+    <div class="budget-nums">
+      <div><div class="k">Потрачено</div><div class="v">{{ b.spent|money }}</div></div>
+      <div><div class="k">{{ 'Перерасход' if b.left < 0 else 'Осталось' }}</div><div class="v" style="{{ 'color:var(--md-error)' if b.left < 0 }}">{{ (b.left|abs)|money }}</div></div>
+      <div><div class="k">Лимит в месяц</div><div class="v">{{ b.monthly_limit|money }}</div></div>
+      <div><a class="btn btn-text state" style="margin-left:-12px" href="{{ url_for('transactions.index', category=b.category_id, date_from=month ~ '-01') }}">Операции {{ ui.icon('arrow_forward', 'xs') }}</a></div>
+    </div>
+  </article>
+  {% endfor %}
+  {% if can_add %}
+  <a class="wallet-add" style="aspect-ratio:auto;min-height:220px" href="{{ url_for('budgets.create') }}">{{ ui.icon('add_circle') }}<span class="label-lg">Новый бюджет</span></a>
+  {% endif %}
+</div>
+{% else %}
+<div class="card">
+  {{ ui.empty('donut_large', 'Бюджетов пока нет', 'Задайте месячный лимит для категории расходов — Qarjy покажет, сколько осталось и предупредит о превышении.', url_for('budgets.create'), 'Создать бюджет') }}
+</div>
+{% endif %}
+{% endblock %}
