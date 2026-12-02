@@ -173,6 +173,19 @@
     el.addEventListener(el.type === "radio" ? "change" : "input", handler);
   });
 
+  /* ── User menu: close on outside click / Esc ─────────────────────── */
+  document.addEventListener("click", (e) => {
+    $$("details.user-menu[open], details.more-filters[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $$("details[open]").forEach((d) => (d.open = false)); });
+
+  /* ── Demo login buttons ──────────────────────────────────────────── */
+  $$("[data-login]").forEach((b) => b.addEventListener("click", () => {
+    const email = $("#f-email"), pw = $("#f-password");
+    email.value = b.dataset.login; pw.value = b.dataset.password;
+    email.form.requestSubmit ? email.form.requestSubmit() : email.form.submit();
+  }));
+
   /* ── Client-side validation (server validates again) ─────────────── */
   const messages = {
     valueMissing: "Обязательное поле",
@@ -195,6 +208,20 @@
   };
   const fieldError = (el) => {
     if (el.dataset.type === "amount") return checkAmount(el);
+    if (el.type === "checkbox") return el.required && !el.checked ? "Подтвердите согласие" : "";
+    if (el.dataset.match) {
+      const other = $(el.dataset.match);
+      if (other && other.value && el.value !== other.value) return "Пароли не совпадают";
+      if (other && other.value && !el.value) return "Повторите пароль";
+      return "";
+    }
+    if (el.dataset.type === "password") {
+      if (!el.value) return el.required ? "Обязательное поле" : "";
+      if (el.value.length < 6) return "Минимум 6 символов";
+      if (!/[A-Za-zА-Яа-яЁё]/.test(el.value) || !/\d/.test(el.value)) return "Нужны буквы и цифры";
+      return "";
+    }
+    if (el.type === "email" && el.value.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(el.value.trim())) return "Введите email в формате name@example.com";
     if (el.type === "radio") {
       const group = el.form.querySelectorAll(`input[name="${el.name}"]`);
       const anyVisible = Array.from(group).some((r) => !r.closest("[hidden]"));
@@ -219,9 +246,9 @@
     if (el.type !== "radio") el.setAttribute("aria-invalid", msg ? "true" : "false");
   };
   $$("form[data-validate]").forEach((form) => {
-    const fields = $$("input:not([type=hidden]), textarea, select", form).filter((el) => el.name && el.name !== "type");
+    const fields = $$("input:not([type=hidden]), textarea, select", form).filter((el) => el.name && el.name !== "type" && el.name !== "is_active" && el.name !== "role");
     fields.forEach((el) => {
-      const evt = el.type === "radio" ? "change" : "blur";
+      const evt = el.type === "radio" || el.type === "checkbox" ? "change" : "blur";
       el.addEventListener(evt, () => showError(el, fieldError(el)));
       el.addEventListener("input", () => { if (el.closest(".invalid")) showError(el, fieldError(el)); });
     });
@@ -325,7 +352,7 @@
         `<b>${d.label} ${d.key.slice(0, 4)}</b><br>Доходы: ${fmt(d.income)}<br>Расходы: ${fmt(d.expense)}<br>Итог: ${(d.income - d.expense >= 0 ? "+" : "") + fmt(d.income - d.expense)}`,
         e.clientX, e.clientY));
       hit.addEventListener("pointerleave", () => tooltip(null));
-      hit.addEventListener("click", () => { location.href = "/?month=" + d.key; });
+      hit.addEventListener("click", () => { location.href = "/dashboard?month=" + d.key; });
       hit.style.cursor = "pointer";
       g.appendChild(hit);
       const t = svgEl("text", { x: cx, y: H - 6, "text-anchor": "middle" });

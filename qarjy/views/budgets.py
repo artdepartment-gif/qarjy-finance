@@ -2,6 +2,7 @@ from datetime import date
 
 from flask import Blueprint, abort, flash, redirect, render_template, request
 
+from ..auth import login_required_bp, uid
 from ..db import execute, query
 from ..services import budget_rows
 from ..utils import month_bounds, month_key, month_title, parse_month, shift_month
@@ -9,11 +10,12 @@ from ..validators import validate_budget
 from . import safe_next
 
 bp = Blueprint("budgets", __name__, url_prefix="/budgets")
+login_required_bp(bp)
 
 
 def _get_or_404(budget_id):
     row = query("""SELECT b.*, c.name FROM budgets b JOIN categories c ON c.id = b.category_id
-                   WHERE b.id = ?""", (budget_id,), one=True)
+                   WHERE b.id = ? AND b.user_id = ?""", (budget_id, uid()), one=True)
     if row is None:
         abort(404)
     return row
@@ -21,16 +23,16 @@ def _get_or_404(budget_id):
 
 def _free_categories(current_category=None):
     return query(
-        """SELECT * FROM categories c WHERE c.type = 'expense'
+        """SELECT * FROM categories c WHERE c.type = 'expense' AND c.user_id = ?
            AND (c.id NOT IN (SELECT category_id FROM budgets) OR c.id IS ?)
-           ORDER BY c.name""", (current_category,))
+           ORDER BY c.name""", (uid(), current_category))
 
 
 @bp.route("/")
 def index():
     year, month = parse_month(request.args.get("month"))
     start, end = month_bounds(year, month)
-    rows = budget_rows(start, end)
+    rows = budget_rows(uid(), start, end)
     today = date.today()
     py, pm = shift_month(year, month, -1)
     ny, nm = shift_month(year, month, 1)
@@ -54,8 +56,8 @@ def create():
     if request.method == "POST":
         data, errors = validate_budget(request.form)
         if not errors:
-            execute("INSERT INTO budgets (category_id, monthly_limit) "
-                    "VALUES (:category_id, :monthly_limit)", data)
+            execute("INSERT INTO budgets (user_id, category_id, monthly_limit) "
+                    "VALUES (:user_id, :category_id, :monthly_limit)", {**data, "user_id": uid()})
             flash("Бюджет создан.", "success")
             return redirect(safe_next("budgets.index"))
         flash("Проверьте поля формы — некоторые заполнены неверно.", "error")
@@ -77,7 +79,7 @@ def edit(budget_id):
         data, errors = validate_budget(request.form, current_id=budget_id)
         if not errors:
             execute("UPDATE budgets SET category_id=:category_id, monthly_limit=:monthly_limit "
-                    "WHERE id=:id", {**data, "id": budget_id})
+                    "WHERE id=:id AND user_id=:uid", {**data, "id": budget_id, "uid": uid()})
             flash(f"Бюджет «{budget['name']}» обновлён.", "success")
             return redirect(safe_next("budgets.index"))
         flash("Проверьте поля формы — некоторые заполнены неверно.", "error")
@@ -92,6 +94,6 @@ def edit(budget_id):
 @bp.route("/<int:budget_id>/delete", methods=["POST"])
 def delete(budget_id):
     budget = _get_or_404(budget_id)
-    execute("DELETE FROM budgets WHERE id = ?", (budget_id,))
+    execute("DELETE FROM budgets WHERE id = ? AND user_id = ?", (budget_id, uid()))
     flash(f"Бюджет «{budget['name']}» удалён.", "success")
     return redirect(safe_next("budgets.index"))

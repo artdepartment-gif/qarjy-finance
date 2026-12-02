@@ -13,20 +13,22 @@ BALANCE_SQL = """
     FROM accounts a
     LEFT JOIN transactions t ON t.account_id = a.id
     LEFT JOIN categories  c ON c.id = t.category_id
+    WHERE a.user_id = ?
     GROUP BY a.id
     ORDER BY a.id
 """
 
 
-def accounts_with_balance():
-    return query(BALANCE_SQL)
+def accounts_with_balance(user_id):
+    return query(BALANCE_SQL, (user_id,))
 
 
-def month_totals(start, end):
+def month_totals(user_id, start, end):
     rows = query(
         """SELECT c.type, SUM(t.amount) AS total, COUNT(*) AS n
            FROM transactions t JOIN categories c ON c.id = t.category_id
-           WHERE t.date >= ? AND t.date < ? GROUP BY c.type""", (start, end))
+           WHERE t.user_id = ? AND t.date >= ? AND t.date < ? GROUP BY c.type""",
+        (user_id, start, end))
     out = {"income": 0.0, "expense": 0.0, "count": 0}
     for r in rows:
         out[r["type"]] = r["total"] or 0.0
@@ -35,22 +37,23 @@ def month_totals(start, end):
     return out
 
 
-def category_breakdown(start, end, ctype="expense"):
+def category_breakdown(user_id, start, end, ctype="expense"):
     return query(
         """SELECT c.id, c.name, c.icon, c.color, SUM(t.amount) AS total, COUNT(t.id) AS n
            FROM transactions t JOIN categories c ON c.id = t.category_id
-           WHERE c.type = ? AND t.date >= ? AND t.date < ?
-           GROUP BY c.id ORDER BY total DESC""", (ctype, start, end))
+           WHERE t.user_id = ? AND c.type = ? AND t.date >= ? AND t.date < ?
+           GROUP BY c.id ORDER BY total DESC""", (user_id, ctype, start, end))
 
 
-def monthly_series(year, month, months=6):
+def monthly_series(user_id, year, month, months=6):
     first_y, first_m = shift_month(year, month, -(months - 1))
     start, _ = month_bounds(first_y, first_m)
     _, end = month_bounds(year, month)
     rows = query(
         """SELECT substr(t.date, 1, 7) AS ym, c.type, SUM(t.amount) AS total
            FROM transactions t JOIN categories c ON c.id = t.category_id
-           WHERE t.date >= ? AND t.date < ? GROUP BY ym, c.type""", (start, end))
+           WHERE t.user_id = ? AND t.date >= ? AND t.date < ? GROUP BY ym, c.type""",
+        (user_id, start, end))
     data = {(r["ym"], r["type"]): r["total"] for r in rows}
     series = []
     for i in range(months):
@@ -65,13 +68,14 @@ def monthly_series(year, month, months=6):
     return series
 
 
-def budget_rows(start, end):
+def budget_rows(user_id, start, end):
     rows = query(
         """SELECT b.id, b.monthly_limit, c.id AS category_id, c.name, c.icon, c.color,
                   COALESCE((SELECT SUM(t.amount) FROM transactions t
                             WHERE t.category_id = c.id AND t.date >= ? AND t.date < ?), 0) AS spent
            FROM budgets b JOIN categories c ON c.id = b.category_id
-           ORDER BY c.name""", (start, end))
+           WHERE b.user_id = ?
+           ORDER BY c.name""", (start, end, user_id))
     out = []
     for r in rows:
         used = pct(r["spent"], r["monthly_limit"])
@@ -81,7 +85,7 @@ def budget_rows(start, end):
     return out
 
 
-def build_insights(year, month, totals, breakdown, budgets):
+def build_insights(user_id, year, month, totals, breakdown, budgets):
     """Rule-based hints shown in the Gemini-style card. No external AI involved."""
     today = date.today()
     is_current = (year, month) == (today.year, today.month)
@@ -107,7 +111,8 @@ def build_insights(year, month, totals, breakdown, budgets):
         period = " за тот же период"
     prev_exp = scalar(
         """SELECT SUM(t.amount) FROM transactions t JOIN categories c ON c.id = t.category_id
-           WHERE c.type = 'expense' AND t.date >= ? AND t.date < ?""", (pstart, pend))
+           WHERE t.user_id = ? AND c.type = 'expense' AND t.date >= ? AND t.date < ?""",
+        (user_id, pstart, pend))
     if prev_exp and totals["expense"]:
         change = round((totals["expense"] - prev_exp) / prev_exp * 100)
         if change > 5:

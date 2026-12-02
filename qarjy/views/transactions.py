@@ -3,12 +3,14 @@ from datetime import date
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
+from ..auth import login_required_bp, uid
 from ..db import execute, query
 from ..utils import fmt_money
 from ..validators import parse_date, parse_int, validate_transaction
 from . import safe_next
 
 bp = Blueprint("transactions", __name__, url_prefix="/transactions")
+login_required_bp(bp)
 
 PER_PAGE = 25
 SORTS = {
@@ -34,13 +36,13 @@ BASE_SELECT = """
 
 
 def _form_options():
-    categories = query("SELECT * FROM categories ORDER BY type DESC, name")
-    accounts = query("SELECT * FROM accounts ORDER BY id")
+    categories = query("SELECT * FROM categories WHERE user_id = ? ORDER BY type DESC, name", (uid(),))
+    accounts = query("SELECT * FROM accounts WHERE user_id = ? ORDER BY id", (uid(),))
     return categories, accounts
 
 
 def _get_or_404(tx_id):
-    row = query(BASE_SELECT + " WHERE t.id = ?", (tx_id,), one=True)
+    row = query(BASE_SELECT + " WHERE t.id = ? AND t.user_id = ?", (tx_id, uid()), one=True)
     if row is None:
         abort(404)
     return row
@@ -69,7 +71,7 @@ def index():
     for message in date_errors.values():
         flash(message + " — фильтр по дате не применён.", "error")
 
-    where, params = [], []
+    where, params = ["t.user_id = ?"], [uid()]
     if filters["q"]:
         where.append("(ULOWER(t.description) LIKE ? OR ULOWER(COALESCE(t.note,'')) LIKE ? "
                      "OR ULOWER(c.name) LIKE ?)")
@@ -136,8 +138,9 @@ def create():
         data, errors = validate_transaction(request.form)
         if not errors:
             execute(
-                "INSERT INTO transactions (account_id, category_id, amount, date, description, note)"
-                " VALUES (:account_id, :category_id, :amount, :date, :description, :note)", data)
+                "INSERT INTO transactions (user_id, account_id, category_id, amount, date, description, note)"
+                " VALUES (:user_id, :account_id, :category_id, :amount, :date, :description, :note)",
+                {**data, "user_id": uid()})
             kind = "Доход" if request.form.get("type") == "income" else "Операция"
             flash(f"{kind} «{data['description']}» на {fmt_money(data['amount'])} добавлен(а).",
                   "success")
@@ -164,7 +167,8 @@ def edit(tx_id):
             execute(
                 "UPDATE transactions SET account_id=:account_id, category_id=:category_id,"
                 " amount=:amount, date=:date, description=:description, note=:note,"
-                " updated_at=datetime('now','localtime') WHERE id=:id", {**data, "id": tx_id})
+                " updated_at=datetime('now','localtime') WHERE id=:id AND user_id=:uid",
+                {**data, "id": tx_id, "uid": uid()})
             flash(f"Изменения в «{data['description']}» сохранены.", "success")
             return redirect(safe_next("transactions.index"))
         flash("Проверьте поля формы — некоторые заполнены неверно.", "error")
@@ -180,6 +184,6 @@ def edit(tx_id):
 @bp.route("/<int:tx_id>/delete", methods=["POST"])
 def delete(tx_id):
     tx = _get_or_404(tx_id)
-    execute("DELETE FROM transactions WHERE id = ?", (tx_id,))
+    execute("DELETE FROM transactions WHERE id = ? AND user_id = ?", (tx_id, uid()))
     flash(f"Операция «{tx['description']}» удалена.", "success")
     return redirect(safe_next("transactions.index"))

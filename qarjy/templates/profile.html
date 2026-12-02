@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% import 'partials/macros.html' as ui with context %}
+{% block title %}Профиль{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="profile-head">
+    <span class="avatar xl"><span>{{ g.user.name[:1]|upper }}</span></span>
+    <div>
+      <h1>{{ g.user.name }}</h1>
+      <p class="sub">{{ g.user.email }} · {{ 'Администратор' if g.user.role == 'admin' else 'Клиент' }} · с {{ g.user.created_at|rudate(relative=False, with_year=True) }}</p>
+    </div>
+  </div>
+</div>
+
+<div class="summary-strip">
+  <div class="card"><div class="k">Операций</div><div class="v">{{ stats.transactions }}</div></div>
+  <div class="card"><div class="k">Счетов</div><div class="v">{{ stats.accounts }}</div></div>
+  <div class="card"><div class="k">Категорий</div><div class="v">{{ stats.categories }}</div></div>
+</div>
+
+<div class="profile-grid">
+  <form class="card form-card" method="post" novalidate data-validate>
+    {{ ui.csrf() }}
+    <input type="hidden" name="action" value="profile">
+    <h2 class="card-title">Личные данные</h2>
+    <div class="form-stack">
+      {{ ui.field('name', 'Имя', form, errors, required=True, attrs='minlength="2" maxlength="40" autocomplete="name"') }}
+      {{ ui.field('email', 'Email', form, errors, type='email', required=True, attrs='maxlength="120" autocomplete="email"') }}
+    </div>
+    <div class="form-actions"><button class="btn btn-filled state" type="submit">{{ ui.icon('check') }}Сохранить</button></div>
+  </form>
+
+  <form class="card form-card" method="post" novalidate data-validate>
+    {{ ui.csrf() }}
+    <input type="hidden" name="action" value="password">
+    <h2 class="card-title">Смена пароля</h2>
+    {% set empty = {} %}
+    <div class="form-stack">
+      {{ ui.field('current', 'Текущий пароль', empty, pw_errors, type='password', required=True, attrs='autocomplete="current-password"') }}
+      {{ ui.field('password', 'Новый пароль', empty, pw_errors, type='password', required=True,
+                  attrs='autocomplete="new-password" minlength="6" maxlength="128" data-type="password"', help='Минимум 6 символов, буквы и цифры') }}
+      {{ ui.field('confirm', 'Повторите новый пароль', empty, pw_errors, type='password', required=True,
+                  attrs='autocomplete="new-password" data-match="#f-password"') }}
+    </div>
+    <div class="form-actions"><button class="btn btn-tonal state" type="submit">{{ ui.icon('lock_reset') }}Изменить пароль</button></div>
+  </form>
+</div>
+{% endblock %}

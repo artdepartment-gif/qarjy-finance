@@ -1,10 +1,12 @@
-"""Demo data: 3 accounts, 15 categories, ~6 months of realistic transactions, 5 budgets.
+"""Demo data: admin + 3 clients; the main demo client has 6 months of realistic history.
 
 Dates are generated relative to *today*, so the dashboard always looks alive.
 Runs only when the database is empty — your own records are never overwritten.
 """
 import random
 from datetime import date, timedelta
+
+from werkzeug.security import generate_password_hash
 
 from .utils import shift_month
 
@@ -52,31 +54,80 @@ EDU = ["Курс по UX/UI", "Книги", "Английский язык", "Co
 FREELANCE = ["Логотип для кофейни", "Дизайн баннеров", "Лендинг для клиента", "Презентация"]
 
 
-def seed_if_empty(db):
-    if db.execute("SELECT COUNT(*) FROM accounts").fetchone()[0]:
-        return False
+DEMO_USERS = [
+    # name, email, password, role, months of history, seed, salary
+    ("Администратор", "admin@qarjy.kz", "admin123", "admin", 0, 0, 0),
+    ("Демо-пользователь", "demo@qarjy.kz", "demo123", "user", 6, 2026, 480000),
+    ("Аружан Сейтказы", "aruzhan@example.kz", "aruzhan123", "user", 3, 7, 350000),
+    ("Данияр Ахметов", "daniyar@example.kz", "daniyar123", "user", 2, 11, 620000),
+]
 
-    rnd = random.Random(2026)
+# starter set for every newly registered user
+STARTER_CATEGORIES = ["Продукты", "Кафе и рестораны", "Транспорт", "Аренда жилья",
+                      "Коммунальные услуги", "Связь и интернет", "Развлечения", "Здоровье",
+                      "Одежда", "Зарплата", "Фриланс"]
+
+
+def create_user(db, name, email, password, role="user"):
+    return db.execute(
+        "INSERT INTO users (name, email, password_hash, role) VALUES (?,?,?,?)",
+        (name, email.lower(), generate_password_hash(password), role)).lastrowid
+
+
+def create_starter_data(db, user_id):
+    """Default categories and a cash wallet for a brand-new user."""
+    for name, ctype, icon, color in CATEGORIES:
+        if name in STARTER_CATEGORIES:
+            db.execute("INSERT INTO categories (user_id, name, type, icon, color) VALUES (?,?,?,?,?)",
+                       (user_id, name, ctype, icon, color))
+    db.execute("INSERT INTO accounts (user_id, name, kind, initial_balance, color) "
+               "VALUES (?, 'Наличные', 'cash', 0, '#34A853')", (user_id,))
+
+
+def ensure_admin(db):
+    if not db.execute("SELECT 1 FROM users WHERE role = 'admin'").fetchone():
+        if db.execute("SELECT 1 FROM users WHERE email = 'admin@qarjy.kz'").fetchone():
+            db.execute("UPDATE users SET role = 'admin' WHERE email = 'admin@qarjy.kz'")
+        else:
+            create_user(db, "Администратор", "admin@qarjy.kz", "admin123", "admin")
+        db.commit()
+
+
+def seed_if_empty(db):
+    if db.execute("SELECT COUNT(*) FROM users").fetchone()[0]:
+        ensure_admin(db)
+        return False
+    for name, email, password, role, months, seed, salary in DEMO_USERS:
+        uid = create_user(db, name, email, password, role)
+        if months:
+            create_demo_data(db, uid, months, random.Random(seed), salary)
+        else:
+            create_starter_data(db, uid)
+    db.commit()
+    return True
+
+
+def create_demo_data(db, user_id, months, rnd, salary):
     acc = {}
     for name, kind, bal, color in ACCOUNTS:
         acc[name] = db.execute(
-            "INSERT INTO accounts (name, kind, initial_balance, color) VALUES (?,?,?,?)",
-            (name, kind, bal, color)).lastrowid
+            "INSERT INTO accounts (user_id, name, kind, initial_balance, color) VALUES (?,?,?,?,?)",
+            (user_id, name, kind, bal, color)).lastrowid
     cat = {}
     for name, ctype, icon, color in CATEGORIES:
         cat[name] = db.execute(
-            "INSERT INTO categories (name, type, icon, color) VALUES (?,?,?,?)",
-            (name, ctype, icon, color)).lastrowid
+            "INSERT INTO categories (user_id, name, type, icon, color) VALUES (?,?,?,?,?)",
+            (user_id, name, ctype, icon, color)).lastrowid
     for name, limit in BUDGETS:
-        db.execute("INSERT INTO budgets (category_id, monthly_limit) VALUES (?,?)",
-                   (cat[name], limit))
+        db.execute("INSERT INTO budgets (user_id, category_id, monthly_limit) VALUES (?,?,?)",
+                   (user_id, cat[name], limit))
 
     today = date.today()
     rows = []
 
     def add(d, category, amount, description, account="Kaspi Gold", note=None):
         if d <= today:
-            rows.append((acc[account], cat[category], round(amount, -1) or amount,
+            rows.append((user_id, acc[account], cat[category], round(amount, -1) or amount,
                          d.isoformat(), description, note))
 
     def day(y, m, d):
@@ -87,9 +138,9 @@ def seed_if_empty(db):
             except ValueError:
                 d -= 1
 
-    for back in range(5, -1, -1):
+    for back in range(months - 1, -1, -1):
         y, m = shift_month(today.year, today.month, -back)
-        add(day(y, m, 1), "Зарплата", 480000, "Зарплата", note="Основная работа")
+        add(day(y, m, 1), "Зарплата", salary, "Зарплата", note="Основная работа")
         add(day(y, m, 2), "Аренда жилья", 180000, "Аренда квартиры")
         add(day(y, m, 10), "Коммунальные услуги", rnd.randint(14, 26) * 1000, "Свет, вода, газ")
         add(day(y, m, 12), "Связь и интернет", 7990, "Мобильная связь + интернет")
@@ -133,9 +184,7 @@ def seed_if_empty(db):
     add(today, "Кофе", 1490, "Coffee Boom", note="Латте на овсяном")
     add(today - timedelta(days=1), "Продукты", 12840, "Magnum")
 
-    rows.sort(key=lambda r: r[3])
+    rows.sort(key=lambda r: r[4])
     db.executemany(
-        "INSERT INTO transactions (account_id, category_id, amount, date, description, note) "
-        "VALUES (?,?,?,?,?,?)", rows)
-    db.commit()
-    return True
+        "INSERT INTO transactions (user_id, account_id, category_id, amount, date, description, note) "
+        "VALUES (?,?,?,?,?,?,?)", rows)

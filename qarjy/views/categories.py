@@ -2,16 +2,18 @@ from datetime import date
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
+from ..auth import login_required_bp, uid
 from ..db import execute, query
 from ..utils import month_bounds
 from ..validators import validate_category
 from . import safe_next
 
 bp = Blueprint("categories", __name__, url_prefix="/categories")
+login_required_bp(bp)
 
 
 def _get_or_404(cat_id):
-    row = query("SELECT * FROM categories WHERE id = ?", (cat_id,), one=True)
+    row = query("SELECT * FROM categories WHERE id = ? AND user_id = ?", (cat_id, uid()), one=True)
     if row is None:
         abort(404)
     return row
@@ -22,10 +24,10 @@ def index():
     today = date.today()
     start, end = month_bounds(today.year, today.month)
     q = (request.args.get("q") or "").strip()[:60]
-    params = [start, end]
-    where = ""
+    params = [start, end, uid()]
+    where = "WHERE c.user_id = ?"
     if q:
-        where = "WHERE ULOWER(c.name) LIKE ?"
+        where += " AND ULOWER(c.name) LIKE ?"
         params.append(f"%{q.lower()}%")
     rows = query(
         f"""SELECT c.*, COUNT(t.id) AS tx_count,
@@ -47,8 +49,8 @@ def create():
     if request.method == "POST":
         data, errors = validate_category(request.form)
         if not errors:
-            execute("INSERT INTO categories (name, type, icon, color) "
-                    "VALUES (:name, :type, :icon, :color)", data)
+            execute("INSERT INTO categories (user_id, name, type, icon, color) "
+                    "VALUES (:user_id, :name, :type, :icon, :color)", {**data, "user_id": uid()})
             flash(f"Категория «{data['name']}» создана.", "success")
             return redirect(safe_next("categories.index"))
         flash("Проверьте поля формы — некоторые заполнены неверно.", "error")
@@ -67,7 +69,7 @@ def edit(cat_id):
         data, errors = validate_category(request.form, current_id=cat_id)
         if not errors:
             execute("UPDATE categories SET name=:name, type=:type, icon=:icon, color=:color "
-                    "WHERE id=:id", {**data, "id": cat_id})
+                    "WHERE id=:id AND user_id=:uid", {**data, "id": cat_id, "uid": uid()})
             flash(f"Категория «{data['name']}» обновлена.", "success")
             return redirect(safe_next("categories.index"))
         flash("Проверьте поля формы — некоторые заполнены неверно.", "error")
@@ -84,7 +86,7 @@ def delete(cat_id):
         flash(f"Нельзя удалить «{cat['name']}»: к ней привязано операций — {used}. "
               "Сначала удалите их или перенесите в другую категорию.", "error")
         return redirect(safe_next("categories.index"))
-    execute("DELETE FROM categories WHERE id = ?", (cat_id,))
+    execute("DELETE FROM categories WHERE id = ? AND user_id = ?", (cat_id, uid()))
     flash(f"Категория «{cat['name']}» удалена.", "success")
     return redirect(safe_next("categories.index"))
 

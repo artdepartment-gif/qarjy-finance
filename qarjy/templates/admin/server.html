@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% import 'partials/macros.html' as ui with context %}
+{% block title %}Сервер{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Сервер и база данных</h1><p class="sub">Клиент → Flask-сервер → SQLite</p></div>
+  <a class="btn btn-tonal state" href="{{ url_for('admin.server') }}">{{ ui.icon('refresh') }}Обновить</a>
+</div>
+{% include 'admin/_tabs.html' %}
+
+<section class="arch card">
+  {% for ic, title, sub in [('devices', 'Клиент', 'Браузер · HTML, CSS, JS'), ('dns', 'Сервер', 'Flask ' ~ info.flask ~ ' · Python ' ~ info.python), ('database', 'База данных', 'SQLite ' ~ info.sqlite)] %}
+  <div class="arch-node">
+    {{ ui.cat_avatar(ic, ['#4285F4', '#9B72CB', '#34A853'][loop.index0], 'lg') }}
+    <b>{{ title }}</b><span class="muted body-sm">{{ sub }}</span>
+  </div>
+  {% if not loop.last %}<div class="arch-link"><span>{{ 'HTTP запрос / ответ' if loop.first else 'SQL · sqlite3' }}</span></div>{% endif %}
+  {% endfor %}
+</section>
+
+<div class="dash-grid">
+  <section class="card col-5">
+    <div class="card-head"><h2>Состояние</h2><span class="pill ok">{{ ui.icon('check_circle') }}Работает</span></div>
+    <dl class="kv">
+      <dt>Ответ БД</dt><dd class="tabular">{{ '%.2f'|format(info.ping_ms) }} мс</dd>
+      <dt>Время работы</dt><dd>{{ info.uptime }}</dd>
+      <dt>Веб-сервер</dt><dd>{{ info.server }}</dd>
+      <dt>Режим</dt><dd>{{ 'Разработка (debug)' if info.debug else 'Production' }}</dd>
+      <dt>Система</dt><dd>{{ info.platform }}</dd>
+      <dt>Проверка БД</dt><dd>{{ info.integrity }}</dd>
+      <dt>Внешние ключи</dt><dd>{{ 'включены' if info.foreign_keys else 'выключены' }}</dd>
+      <dt>Версия схемы</dt><dd>v{{ info.schema_version }}</dd>
+      <dt>Размер файла</dt><dd class="tabular">{{ '%.1f'|format(info.db_size / 1024) }} КБ</dd>
+      <dt>Файл БД</dt><dd class="mono">{{ info.db_path }}</dd>
+    </dl>
+  </section>
+  <section class="card col-7">
+    <div class="card-head"><h2>Таблицы</h2><span class="muted body-sm">{{ tables|sum(attribute='rows') }} строк всего</span></div>
+    <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Таблица</th><th class="num">Строк</th><th class="num">Колонок</th><th>Связана с</th></tr></thead>
+      <tbody>
+        {% for t in tables %}
+        <tr><td class="mono">{{ t.name }}</td><td class="num tabular">{{ t.rows }}</td><td class="num tabular">{{ t.columns }}</td><td class="mono muted">{{ t.links }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

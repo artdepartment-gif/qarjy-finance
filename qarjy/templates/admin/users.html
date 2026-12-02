@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% import 'partials/macros.html' as ui with context %}
+{% block title %}Пользователи{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Пользователи</h1><p class="sub">{{ users|length }} {{ plural(users|length, 'аккаунт', 'аккаунта', 'аккаунтов') }}{{ ' по фильтру' if filters.q or filters.role or filters.status }}</p></div>
+  <a class="btn btn-filled state" href="{{ url_for('admin.user_create') }}">{{ ui.icon('person_add') }}Пользователь</a>
+</div>
+{% include 'admin/_tabs.html' %}
+
+<form class="toolbar" method="get">
+  <div class="searchbar toolbar-search">{{ ui.icon('search') }}<input type="search" name="q" value="{{ filters.q }}" placeholder="Имя или email" aria-label="Поиск пользователей"></div>
+  <div class="chip-row">
+    {% for value, label in [('', 'Все роли'), ('user', 'Клиенты'), ('admin', 'Админы')] %}
+    <label class="chip state"><input type="radio" name="role" value="{{ value }}" {{ 'checked' if filters.role == value }} data-autosubmit>{% if filters.role == value %}{{ ui.icon('check') }}{% endif %}{{ label }}</label>
+    {% endfor %}
+  </div>
+  <div class="chip-row">
+    {% for value, label in [('', 'Любой статус'), ('active', 'Активные'), ('blocked', 'Заблокированные')] %}
+    <label class="chip state"><input type="radio" name="status" value="{{ value }}" {{ 'checked' if filters.status == value }} data-autosubmit>{% if filters.status == value %}{{ ui.icon('check') }}{% endif %}{{ label }}</label>
+    {% endfor %}
+  </div>
+  <button class="visually-hidden" type="submit">Найти</button>
+</form>
+
+<section class="card list-card">
+  {% include 'admin/_user_table.html' with context %}
+</section>
+{% endblock %}

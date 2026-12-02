@@ -1,0 +1,6 @@
+{% import 'partials/macros.html' as ui with context %}
+<nav class="tabs" aria-label="Разделы админ-панели">
+  {% for ep, ic, label in [('admin.index', 'monitoring', 'Обзор'), ('admin.users', 'group', 'Пользователи'), ('admin.server', 'dns', 'Сервер и база данных')] %}
+  <a class="tab state {{ 'active' if request.endpoint == ep or (ep == 'admin.users' and request.endpoint.startswith('admin.user_')) }}" href="{{ url_for(ep) }}">{{ ui.icon(ic, 'sm') }}{{ label }}</a>
+  {% endfor %}
+</nav>

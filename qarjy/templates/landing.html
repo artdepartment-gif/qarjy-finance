@@ -1,0 +1,70 @@
+{% extends 'base_public.html' %}
+{% block title %}Учёт личных финансов{% endblock %}
+{% block body_class %}landing{% endblock %}
+{% block nav_links %}
+  <a href="#features">Возможности</a>
+  <a href="#how">Как это работает</a>
+  <a href="#security">Безопасность</a>
+{% endblock %}
+{% block content %}
+<section class="l-hero">
+  <span class="chip assist l-badge">{{ ui.icon('auto_awesome', 'xs') }}Личные финансы без хаоса</span>
+  <h1 class="l-title">Ваши деньги —<br><span class="gemini-text">под контролем</span></h1>
+  <p class="l-sub">Qarjy собирает доходы, расходы и счета в одном месте, показывает, куда уходят деньги, и подсказывает, когда бюджет на исходе.</p>
+  <div class="l-cta">
+    <a class="btn btn-filled btn-lg state" href="{{ url_for('auth.register') }}">Начать бесплатно {{ ui.icon('arrow_forward', 'sm') }}</a>
+    <a class="btn btn-outlined btn-lg state" href="{{ url_for('auth.login', demo=1) }}">{{ ui.icon('play_circle', 'sm') }}Демо-доступ</a>
+  </div>
+  <p class="l-meta muted">{{ stats.users }} {{ plural(stats.users, 'пользователь', 'пользователя', 'пользователей') }} · {{ stats.transactions }} {{ plural(stats.transactions, 'операция', 'операции', 'операций') }} в базе</p>
+  <div class="l-preview">
+    <img src="{{ url_for('static', filename='img/preview.webp') }}" alt="Личный кабинет Qarjy: баланс, доходы, расходы и графики" width="1280" height="800" loading="eager">
+  </div>
+</section>
+
+<section class="l-section" id="features">
+  <h2 class="l-h2">Всё, что нужно для учёта денег</h2>
+  <div class="l-features">
+    {% for ic, color, title, text in [
+      ('receipt_long', '#4285F4', 'Доходы и расходы', 'Записывайте операции за пару секунд, ищите и фильтруйте по категориям, счетам и датам.'),
+      ('donut_large', '#9B72CB', 'Бюджеты и лимиты', 'Задайте лимит на категорию — Qarjy покажет остаток и предупредит о превышении.'),
+      ('insights', '#D96570', 'Наглядная аналитика', 'Графики за полгода, структура трат и подсказки: что выросло и сколько удаётся сберечь.'),
+      ('account_balance_wallet', '#34A853', 'Все счета вместе', 'Карты, наличные, накопления и депозиты — общий баланс считается автоматически.'),
+    ] %}
+    <article class="card l-feature">
+      {{ ui.cat_avatar(ic, color, 'lg') }}
+      <h3>{{ title }}</h3>
+      <p>{{ text }}</p>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="l-section" id="how">
+  <h2 class="l-h2">Как это работает</h2>
+  <ol class="l-steps">
+    <li><span class="l-num">1</span><div><h3>Создайте аккаунт</h3><p>Email и пароль — и у вас готовы базовые категории и счёт «Наличные».</p></div></li>
+    <li><span class="l-num">2</span><div><h3>Добавляйте операции</h3><p>Сумма, категория, счёт — всё сохраняется в базе данных.</p></div></li>
+    <li><span class="l-num">3</span><div><h3>Следите за картиной</h3><p>Обзор месяца, бюджеты и аналитика обновляются сразу.</p></div></li>
+  </ol>
+</section>
+
+<section class="l-section" id="security">
+  <div class="card l-security">
+    {{ ui.icon('verified_user', 'l-shield') }}
+    <div>
+      <h2 class="l-h2" style="text-align:left;margin:0 0 8px">Ваши данные — только ваши</h2>
+      <p class="muted">Пароли хранятся в виде криптографического хеша, каждая форма защищена от подделки запросов, а каждый пользователь видит только свои записи. Администратор управляет аккаунтами, но не меняет ваши операции.</p>
+    </div>
+  </div>
+</section>
+
+<section class="l-final">
+  <h2>Начните вести бюджет сегодня</h2>
+  <a class="btn btn-gemini btn-lg state" href="{{ url_for('auth.register') }}">Создать аккаунт</a>
+</section>
+
+<footer class="l-footer">
+  <span>{{ ui.logo('lg-foot', 24) }} Qarjy · Personal Finance Management System</span>
+  <span class="muted">Final Web Project · Flask · SQLite</span>
+</footer>
+{% endblock %}

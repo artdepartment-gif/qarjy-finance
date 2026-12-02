@@ -1,0 +1,28 @@
+{% import 'partials/macros.html' as ui with context %}
+{% set rows = users if users is defined else top %}
+<div class="table-wrap">
+<table class="data-table">
+  <thead><tr><th>Пользователь</th><th>Роль</th><th>Статус</th><th class="num">Операций</th><th class="num">Счетов</th><th>Последний вход</th><th></th></tr></thead>
+  <tbody>
+  {% for u in rows %}
+  <tr>
+    <td><div class="cell-user"><span class="avatar sm"><span>{{ u.name[:1]|upper }}</span></span><div class="li-main"><div class="li-title">{{ u.name }}{% if u.id == g.user.id %} <span class="muted body-sm">(вы)</span>{% endif %}</div><div class="li-sub">{{ u.email }}</div></div></div></td>
+    <td>{% if u.role == 'admin' %}<span class="pill neutral">{{ ui.icon('shield_person') }}Админ</span>{% else %}<span class="muted">Клиент</span>{% endif %}</td>
+    <td>{% if u.is_active %}<span class="pill ok">Активен</span>{% else %}<span class="pill over">Заблокирован</span>{% endif %}</td>
+    <td class="num tabular">{{ u.tx_count }}</td>
+    <td class="num tabular">{{ u.acc_count }}</td>
+    <td class="muted">{{ (u.last_login_at|rudate) if u.last_login_at else '—' }}</td>
+    <td class="actions">
+      <a class="icon-btn sm state" href="{{ url_for('admin.user_edit', user_id=u.id) }}" title="Изменить" aria-label="Изменить {{ u.email }}">{{ ui.icon('edit') }}</a>
+      {% if u.id != g.user.id %}
+      {{ ui.delete_button(url_for('admin.user_delete', user_id=u.id), 'Удалить пользователя?',
+         u.email ~ ' и все его данные (' ~ u.tx_count ~ ' операций) будут удалены без возможности восстановления.') }}
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="muted" style="text-align:center;padding:32px">Никого не найдено</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>

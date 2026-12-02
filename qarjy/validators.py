@@ -8,11 +8,17 @@ import re
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
+from flask import g
+
 from .db import query
 from .utils import ACCOUNT_KINDS, CATEGORY_ICONS, PALETTE, to_date
 
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 MAX_AMOUNT = Decimal("1000000000")
+
+
+def _uid():
+    return g.user["id"]
 
 
 def _text(form, field):
@@ -104,7 +110,8 @@ def validate_transaction(form):
     if category_id is None:
         errors["category_id"] = "Выберите категорию"
     else:
-        category = query("SELECT id, type FROM categories WHERE id = ?", (category_id,), one=True)
+        category = query("SELECT id, type FROM categories WHERE id = ? AND user_id = ?",
+                         (category_id, _uid()), one=True)
         if category is None:
             errors["category_id"] = "Такой категории нет — возможно, её удалили"
 
@@ -115,7 +122,8 @@ def validate_transaction(form):
     account_id = parse_int(form.get("account_id"))
     if account_id is None:
         errors["account_id"] = "Выберите счёт"
-    elif query("SELECT 1 FROM accounts WHERE id = ?", (account_id,), one=True) is None:
+    elif query("SELECT 1 FROM accounts WHERE id = ? AND user_id = ?",
+               (account_id, _uid()), one=True) is None:
         errors["account_id"] = "Такого счёта нет — возможно, его удалили"
 
     data = {
@@ -147,8 +155,8 @@ def validate_category(form, current_id=None):
 
     if "name" not in errors and "type" not in errors:
         dup = query(
-            "SELECT id FROM categories WHERE ULOWER(name) = ? AND type = ? AND id IS NOT ?",
-            (name.lower(), ctype, current_id), one=True,
+            "SELECT id FROM categories WHERE ULOWER(name) = ? AND type = ? AND id IS NOT ? "
+            "AND user_id = ?", (name.lower(), ctype, current_id, _uid()), one=True,
         )
         if dup:
             errors["name"] = "Категория с таким названием уже есть"
@@ -179,8 +187,8 @@ def validate_account(form, current_id=None):
     balance = parse_amount(form.get("initial_balance") or "0", errors, "initial_balance",
                            allow_zero=True, allow_negative=True, label="Начальный баланс")
     if "name" not in errors:
-        dup = query("SELECT id FROM accounts WHERE ULOWER(name) = ? AND id IS NOT ?",
-                    (name.lower(), current_id), one=True)
+        dup = query("SELECT id FROM accounts WHERE ULOWER(name) = ? AND id IS NOT ? AND user_id = ?",
+                    (name.lower(), current_id, _uid()), one=True)
         if dup:
             errors["name"] = "Счёт с таким названием уже есть"
     return {"name": name, "kind": kind, "color": color.upper(), "initial_balance": balance}, errors
@@ -194,7 +202,8 @@ def validate_budget(form, current_id=None):
     if category_id is None:
         errors["category_id"] = "Выберите категорию расходов"
     else:
-        cat = query("SELECT type FROM categories WHERE id = ?", (category_id,), one=True)
+        cat = query("SELECT type FROM categories WHERE id = ? AND user_id = ?",
+                    (category_id, _uid()), one=True)
         if cat is None:
             errors["category_id"] = "Такой категории нет"
         elif cat["type"] != "expense":

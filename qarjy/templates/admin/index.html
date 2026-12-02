@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% import 'partials/macros.html' as ui with context %}
+{% block title %}Админ-панель{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Админ-панель</h1><p class="sub">Состояние сервиса и пользователи</p></div>
+  <a class="btn btn-filled state" href="{{ url_for('admin.user_create') }}">{{ ui.icon('person_add') }}Пользователь</a>
+</div>
+{% include 'admin/_tabs.html' %}
+
+<section class="stats stats-4">
+  <div class="card stat balance"><span class="stat-label">Пользователи</span><span class="stat-value">{{ stats.users }}</span><span class="stat-foot">{{ stats.active }} активных · {{ stats.admins }} админ.</span></div>
+  <div class="card stat"><span class="stat-label">{{ ui.icon('receipt_long', 'xs') }}Операций</span><span class="stat-value">{{ stats.transactions }}</span><span class="stat-foot">{{ stats.tx_month }} в этом месяце</span></div>
+  <div class="card stat"><span class="stat-label">{{ ui.icon('account_balance_wallet', 'xs') }}Счетов</span><span class="stat-value">{{ stats.accounts }}</span><span class="stat-foot">{{ stats.categories }} категорий</span></div>
+  <div class="card stat"><span class="stat-label">{{ ui.icon('person_add', 'xs') }}Новые</span><span class="stat-value">{{ stats.new_week }}</span><span class="stat-foot">за 7 дней</span></div>
+</section>
+
+<div class="dash-grid">
+  <section class="card col-7">
+    <div class="card-head"><h2>Активность</h2><span class="muted body-sm">операций в месяц, все пользователи</span></div>
+    <div class="mini-bars">
+      {% for a in activity %}
+      <div class="mb-col" title="{{ a.value }}">
+        <span class="mb-val tabular">{{ a.value }}</span>
+        <span class="mb-bar" style="--h: {{ (a.value / peak * 100)|round(1) }}%"></span>
+        <span class="mb-label">{{ a.label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="card col-5">
+    <div class="card-head"><h2>Новые пользователи</h2><a class="btn btn-text state" href="{{ url_for('admin.users') }}">Все</a></div>
+    <div class="list">
+      {% for u in recent %}
+      <a class="list-item" href="{{ url_for('admin.user_edit', user_id=u.id) }}">
+        <span class="avatar sm"><span>{{ u.name[:1]|upper }}</span></span>
+        <div class="li-main"><div class="li-title">{{ u.name }}</div><div class="li-sub">{{ u.email }}</div></div>
+        <span class="body-sm muted">{{ u.created_at|rudate }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="card col-12">
+    <div class="card-head"><h2>Самые активные</h2></div>
+    {% include 'admin/_user_table.html' with context %}
+  </section>
+</div>
+{% endblock %}

@@ -2,26 +2,8 @@
 <!doctype html>
 <html lang="ru" data-theme="light">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}Qarjy{% endblock %} · Qarjy — личные финансы</title>
-  <meta name="description" content="Qarjy — система управления личными финансами: доходы, расходы, счета и бюджеты.">
-  <meta name="theme-color" content="#F8FAFD" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#131314" media="(prefers-color-scheme: dark)">
-  <script>
-    /* apply theme before paint to avoid flashing */
-    (function () {
-      try {
-        var t = localStorage.getItem('qarjy-theme');
-        if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        document.documentElement.dataset.theme = t;
-      } catch (e) {}
-    })();
-  </script>
-  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
-  <link rel="preload" href="{{ url_for('static', filename='fonts/material-symbols-rounded.woff2') }}" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+{% include 'partials/head.html' %}
 </head>
 <body>
 {% set bp = request.blueprint %}
@@ -32,9 +14,12 @@
   ('accounts', 'accounts.index', 'account_balance_wallet', 'Счета'),
   ('budgets', 'budgets.index', 'donut_large', 'Бюджеты'),
 ] %}
+{% if g.user and g.user.role == 'admin' %}
+  {% set nav = nav + [('admin', 'admin.index', 'admin_panel_settings', 'Админ')] %}
+{% endif %}
 <div class="app">
   <div class="brand-cell">
-    <a class="brand" href="{{ url_for('dashboard.index') }}" aria-label="Qarjy — на главную">{{ ui.logo('lg-rail', 40) }}</a>
+    <a class="brand" href="{{ url_for('public.landing') }}" aria-label="Qarjy — на главную">{{ ui.logo('lg-rail', 40) }}</a>
   </div>
 
   <header class="topbar">
@@ -43,7 +28,7 @@
       <span class="brand-name">Qarjy</span>
     </a>
     <a class="brand top-desktop" href="{{ url_for('dashboard.index') }}" tabindex="-1">
-      <span class="brand-name">Qarjy<small>Personal Finance</small></span>
+      <span class="brand-name">Qarjy<small>{{ 'Админ-панель' if bp == 'admin' else 'Личный кабинет' }}</small></span>
     </a>
     <form class="searchbar" action="{{ url_for('transactions.index') }}" role="search">
       {{ ui.icon('search') }}
@@ -54,7 +39,25 @@
       <button class="icon-btn state" id="theme-toggle" type="button" aria-label="Сменить тему" title="Сменить тему">
         {{ ui.icon('dark_mode') }}
       </button>
-      <div class="avatar" title="Личный профиль"><span>{{ ui.icon('person', 'fill') }}</span></div>
+      {% if g.user %}
+      <details class="user-menu">
+        <summary class="avatar" title="{{ g.user.name }}" aria-label="Меню профиля"><span>{{ g.user.name[:1]|upper }}</span></summary>
+        <div class="menu-card">
+          <div class="menu-user">
+            <span class="avatar lg"><span>{{ g.user.name[:1]|upper }}</span></span>
+            <div class="li-main"><div class="title-sm">{{ g.user.name }}</div><div class="body-sm muted">{{ g.user.email }}</div></div>
+          </div>
+          {% if g.user.role == 'admin' %}<span class="pill neutral" style="margin:0 16px 8px">{{ ui.icon('shield_person') }}Администратор</span>{% endif %}
+          <a class="menu-item state" href="{{ url_for('profile.index') }}">{{ ui.icon('manage_accounts') }}Профиль и пароль</a>
+          {% if g.user.role == 'admin' %}<a class="menu-item state" href="{{ url_for('admin.index') }}">{{ ui.icon('admin_panel_settings') }}Админ-панель</a>{% endif %}
+          <a class="menu-item state" href="{{ url_for('public.landing') }}">{{ ui.icon('home') }}Главная страница</a>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            {{ ui.csrf() }}
+            <button class="menu-item state" type="submit">{{ ui.icon('logout') }}Выйти</button>
+          </form>
+        </div>
+      </details>
+      {% endif %}
     </div>
   </header>
 
@@ -65,7 +68,6 @@
       <span class="indicator">{{ ui.icon(ic) }}</span>{{ label }}
     </a>
     {% endfor %}
-    <div class="rail-spacer"></div>
   </nav>
 
   <main class="main" id="main">
@@ -81,34 +83,12 @@
     </a>
     {% endfor %}
   </nav>
-  {% if bp != 'transactions' or request.endpoint == 'transactions.index' %}
+  {% if bp in ('dashboard', 'categories', 'accounts', 'budgets') or request.endpoint == 'transactions.index' %}
   <a class="fab mobile-fab state" href="{{ url_for('transactions.create') }}" aria-label="Новая операция">{{ ui.icon('add') }}</a>
   {% endif %}
 </div>
 
-<div class="snackbar-host" aria-live="polite">
-  {% for category, message in get_flashed_messages(with_categories=true) %}
-  <div class="snackbar {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">
-    {{ ui.icon('check_circle' if category == 'success' else ('error' if category == 'error' else 'info'), 'lead fill') }}
-    <span class="text">{{ message }}</span>
-    <button class="icon-btn sm state" type="button" data-dismiss aria-label="Закрыть">{{ ui.icon('close') }}</button>
-  </div>
-  {% endfor %}
-</div>
-
-<dialog class="md-dialog" id="confirm-dialog" aria-labelledby="cd-title">
-  <form method="post" id="confirm-form">
-    {{ ui.csrf() }}
-    {{ ui.icon('delete_forever', 'd-icon') }}
-    <h2 id="cd-title">Удалить?</h2>
-    <p id="cd-text"></p>
-    <div class="d-actions">
-      <button type="button" class="btn btn-text state" data-close>Отмена</button>
-      <button type="submit" class="btn btn-danger state">{{ ui.icon('delete') }}Удалить</button>
-    </div>
-  </form>
-</dialog>
-
+{% include 'partials/overlays.html' %}
 <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 {% block scripts %}{% endblock %}
 </body>

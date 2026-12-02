@@ -1,15 +1,17 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request
 
+from ..auth import login_required_bp, uid
 from ..db import execute, query
 from ..services import accounts_with_balance
 from ..validators import validate_account
 from . import safe_next
 
 bp = Blueprint("accounts", __name__, url_prefix="/accounts")
+login_required_bp(bp)
 
 
 def _get_or_404(acc_id):
-    row = query("SELECT * FROM accounts WHERE id = ?", (acc_id,), one=True)
+    row = query("SELECT * FROM accounts WHERE id = ? AND user_id = ?", (acc_id, uid()), one=True)
     if row is None:
         abort(404)
     return row
@@ -17,7 +19,7 @@ def _get_or_404(acc_id):
 
 @bp.route("/")
 def index():
-    accounts = accounts_with_balance()
+    accounts = accounts_with_balance(uid())
     total = sum(a["balance"] for a in accounts)
     return render_template("accounts/list.html", accounts=accounts, total=total)
 
@@ -27,8 +29,9 @@ def create():
     if request.method == "POST":
         data, errors = validate_account(request.form)
         if not errors:
-            execute("INSERT INTO accounts (name, kind, initial_balance, color) "
-                    "VALUES (:name, :kind, :initial_balance, :color)", data)
+            execute("INSERT INTO accounts (user_id, name, kind, initial_balance, color) "
+                    "VALUES (:user_id, :name, :kind, :initial_balance, :color)",
+                    {**data, "user_id": uid()})
             flash(f"Счёт «{data['name']}» добавлен.", "success")
             return redirect(safe_next("accounts.index"))
         flash("Проверьте поля формы — некоторые заполнены неверно.", "error")
@@ -45,7 +48,7 @@ def edit(acc_id):
         data, errors = validate_account(request.form, current_id=acc_id)
         if not errors:
             execute("UPDATE accounts SET name=:name, kind=:kind, initial_balance=:initial_balance,"
-                    " color=:color WHERE id=:id", {**data, "id": acc_id})
+                    " color=:color WHERE id=:id AND user_id=:uid", {**data, "id": acc_id, "uid": uid()})
             flash(f"Счёт «{data['name']}» обновлён.", "success")
             return redirect(safe_next("accounts.index"))
         flash("Проверьте поля формы — некоторые заполнены неверно.", "error")
@@ -64,6 +67,6 @@ def delete(acc_id):
         flash(f"Нельзя удалить «{acc['name']}»: по счёту есть операции — {used}. "
               "Сначала удалите их или перенесите на другой счёт.", "error")
         return redirect(safe_next("accounts.index"))
-    execute("DELETE FROM accounts WHERE id = ?", (acc_id,))
+    execute("DELETE FROM accounts WHERE id = ? AND user_id = ?", (acc_id, uid()))
     flash(f"Счёт «{acc['name']}» удалён.", "success")
     return redirect(safe_next("accounts.index"))

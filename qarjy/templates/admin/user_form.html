@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% import 'partials/macros.html' as ui with context %}
+{% block title %}{{ 'Изменить пользователя' if user else 'Новый пользователь' }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="back-link" href="{{ url_for('admin.users') }}">{{ ui.icon('arrow_back', 'sm') }}Пользователи</a>
+    <h1>{{ user.name if user else 'Новый пользователь' }}</h1>
+    {% if user %}<p class="sub">Зарегистрирован {{ user.created_at|rudate(relative=False, with_year=True) }} · последний вход {{ (user.last_login_at|rudate) if user.last_login_at else 'никогда' }}</p>{% endif %}
+  </div>
+</div>
+<div class="form-layout">
+  <form class="card form-card" method="post" novalidate data-validate>
+    {{ ui.csrf() }}
+    {% if errors %}
+    <div class="banner" role="alert">{{ ui.icon('error', 'fill') }}<div><b>Не удалось сохранить</b><ul>{% for m in errors.values() %}<li>{{ m }}</li>{% endfor %}</ul></div></div>
+    {% endif %}
+    <div class="form-stack">
+      {{ ui.field('name', 'Имя', form, errors, required=True, attrs='minlength="2" maxlength="40"') }}
+      {{ ui.field('email', 'Email', form, errors, type='email', required=True, attrs='maxlength="120"') }}
+    </div>
+
+    <div class="form-section field {{ 'invalid' if errors.role }}" data-field="role">
+      <span class="field-legend">Роль</span>
+      <div class="segmented">
+        <label><input type="radio" name="role" value="user" {{ 'checked' if form.get('role') == 'user' }}>{{ ui.icon('check', 'check') }}Клиент</label>
+        <label><input type="radio" name="role" value="admin" {{ 'checked' if form.get('role') == 'admin' }}>{{ ui.icon('check', 'check') }}Администратор</label>
+      </div>
+      {{ ui.field_error('role', errors) }}
+    </div>
+
+    <div class="form-section field {{ 'invalid' if errors.is_active }}" data-field="is_active">
+      <label class="switch-row">
+        <span><b>Аккаунт активен</b><br><span class="muted body-sm">Заблокированный пользователь не сможет войти</span></span>
+        <input type="checkbox" class="switch" name="is_active" value="1" {{ 'checked' if form.get('is_active') }}>
+      </label>
+      {{ ui.field_error('is_active', errors) }}
+    </div>
+
+    <div class="form-section">
+      <span class="field-legend">{{ 'Новый пароль (оставьте пустым, чтобы не менять)' if user else 'Пароль' }}</span>
+      {% set empty = {} %}
+      <div class="form-grid">
+        {{ ui.field('password', 'Пароль', empty, errors, type='password', required=not user,
+                    attrs='autocomplete="new-password" maxlength="128" data-type="password"' ~ (' data-optional' if user else ''), help='Минимум 6 символов, буквы и цифры') }}
+        {{ ui.field('confirm', 'Повторите пароль', empty, errors, type='password', required=not user,
+                    attrs='autocomplete="new-password" data-match="#f-password"') }}
+      </div>
+    </div>
+
+    <div class="form-actions">
+      {% if user and user.id != g.user.id %}
+      {{ ui.delete_button(url_for('admin.user_delete', user_id=user.id), 'Удалить пользователя?', user.email ~ ' и все его данные будут удалены.', 'btn btn-text state', 'Удалить') }}
+      <span style="flex:1"></span>
+      {% endif %}
+      <a class="btn btn-outlined state" href="{{ url_for('admin.users') }}">Отмена</a>
+      <button class="btn btn-filled state" type="submit">{{ ui.icon('check') }}{{ 'Сохранить' if user else 'Создать' }}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends 'base_public.html' %}
+{% block title %}Вход{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<section class="auth-wrap">
+  <form class="card auth-card" method="post" novalidate data-validate>
+    {{ ui.csrf() }}
+    <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+    <div class="auth-head">
+      {{ ui.logo('lg-auth', 48) }}
+      <h1>Вход</h1>
+      <p class="muted">Продолжите работу в Qarjy</p>
+    </div>
+
+    {{ ui.field('email', 'Email', form, errors, type='email', required=True, lead='mail',
+                attrs='autocomplete="email" maxlength="120"' ~ (' autofocus' if not form.email else '')) }}
+    {% set pw = {'password': ''} %}
+    {{ ui.field('password', 'Пароль', pw, errors, type='password', required=True, lead='lock',
+                attrs='autocomplete="current-password" maxlength="128" data-no-trim' ~ (' autofocus' if form.email else ''), cls='pw-field') }}
+
+    <button class="btn btn-filled btn-block state" type="submit">Войти</button>
+    <p class="auth-switch">Нет аккаунта? <a href="{{ url_for('auth.register') }}">Зарегистрируйтесь</a></p>
+
+    <div class="demo-box {{ 'highlight' if request.args.get('demo') }}">
+      <div class="title-sm">{{ ui.icon('play_circle', 'xs') }} Демо-доступ</div>
+      <div class="demo-grid">
+        <button type="button" class="chip assist state" data-login="demo@qarjy.kz" data-password="demo123">{{ ui.icon('person') }}Клиент</button>
+        <button type="button" class="chip assist state" data-login="admin@qarjy.kz" data-password="admin123">{{ ui.icon('admin_panel_settings') }}Администратор</button>
+      </div>
+      <p class="body-sm muted">demo@qarjy.kz / demo123 · admin@qarjy.kz / admin123</p>
+    </div>
+  </form>
+</section>
+{% endblock %}

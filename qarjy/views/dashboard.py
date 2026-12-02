@@ -2,31 +2,34 @@ from datetime import date, datetime
 
 from flask import Blueprint, render_template, request
 
+from ..auth import login_required_bp, uid
 from ..db import query
 from ..services import (accounts_with_balance, budget_rows, build_insights, category_breakdown,
                         month_totals, monthly_series)
 from ..utils import month_bounds, month_key, month_title, parse_month, pct, shift_month
 
 bp = Blueprint("dashboard", __name__)
+login_required_bp(bp)
 
 
-@bp.route("/")
+@bp.route("/dashboard")
 def index():
     year, month = parse_month(request.args.get("month"))
     start, end = month_bounds(year, month)
 
-    totals = month_totals(start, end)
-    breakdown = category_breakdown(start, end)
-    budgets = budget_rows(start, end)
-    accounts = accounts_with_balance()
-    series = monthly_series(year, month)
+    user_id = uid()
+    totals = month_totals(user_id, start, end)
+    breakdown = category_breakdown(user_id, start, end)
+    budgets = budget_rows(user_id, start, end)
+    accounts = accounts_with_balance(user_id)
+    series = monthly_series(user_id, year, month)
     recent = query(
         """SELECT t.*, c.name AS category, c.icon, c.color, c.type, a.name AS account
            FROM transactions t
            JOIN categories c ON c.id = t.category_id
            JOIN accounts  a ON a.id = t.account_id
-           WHERE t.date >= ? AND t.date < ?
-           ORDER BY t.date DESC, t.id DESC LIMIT 7""", (start, end))
+           WHERE t.user_id = ? AND t.date >= ? AND t.date < ?
+           ORDER BY t.date DESC, t.id DESC LIMIT 7""", (user_id, start, end))
 
     today = date.today()
     hour = datetime.now().hour
@@ -56,6 +59,6 @@ def index():
         breakdown=breakdown[:6],
         budgets=budgets,
         recent=recent,
-        insights=build_insights(year, month, totals, breakdown, budgets),
+        insights=build_insights(user_id, year, month, totals, breakdown, budgets),
         chart=chart,
     )

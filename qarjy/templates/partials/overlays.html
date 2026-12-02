@@ -1,0 +1,24 @@
+{% import 'partials/macros.html' as ui with context %}
+<div class="snackbar-host" aria-live="polite">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="snackbar {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">
+    {{ ui.icon('check_circle' if category == 'success' else ('error' if category == 'error' else 'info'), 'lead fill') }}
+    <span class="text">{{ message }}</span>
+    <button class="icon-btn sm state" type="button" data-dismiss aria-label="Закрыть">{{ ui.icon('close') }}</button>
+  </div>
+  {% endfor %}
+</div>
+
+<dialog class="md-dialog" id="confirm-dialog" aria-labelledby="cd-title">
+  <form method="post" id="confirm-form">
+    {{ ui.csrf() }}
+    {{ ui.icon('delete_forever', 'd-icon') }}
+    <h2 id="cd-title">Удалить?</h2>
+    <p id="cd-text"></p>
+    <div class="d-actions">
+      <button type="button" class="btn btn-text state" data-close>Отмена</button>
+      <button type="submit" class="btn btn-danger state">{{ ui.icon('delete') }}Удалить</button>
+    </div>
+  </form>
+</dialog>
+

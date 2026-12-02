@@ -2,7 +2,8 @@
 import os
 import secrets
 import sqlite3
-from datetime import date
+import time
+from datetime import date, timedelta
 
 from flask import Flask, abort, render_template, request, session
 from werkzeug.exceptions import HTTPException
@@ -12,10 +13,14 @@ from . import db, utils
 
 def create_app(test_config=None):
     app = Flask(__name__, instance_relative_config=True)
+    app.config["STARTED_AT"] = time.time()
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("SECRET_KEY", "qarjy-dev-secret-change-me"),
         DATABASE=os.path.join(app.instance_path, "qarjy.sqlite3"),
         SEED_DEMO=True,
+        PERMANENT_SESSION_LIFETIME=timedelta(days=14),
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
         CSRF_ENABLED=True,
     )
     if test_config:
@@ -33,8 +38,10 @@ def create_app(test_config=None):
     _register_security(app)
     _register_errors(app)
 
-    from .views import accounts, budgets, categories, dashboard, transactions
-    for bp in (dashboard.bp, transactions.bp, categories.bp, accounts.bp, budgets.bp):
+    from . import auth
+    from .views import accounts, admin, budgets, categories, dashboard, profile, public, transactions
+    for bp in (auth.bp, public.bp, dashboard.bp, transactions.bp, categories.bp, accounts.bp,
+               budgets.bp, profile.bp, admin.bp):
         app.register_blueprint(bp)
 
     return app
@@ -80,6 +87,7 @@ def _register_errors(app):
     messages = {
         400: ("Некорректный запрос", "Форма устарела или данные пришли в неверном виде. "
                                      "Обновите страницу и попробуйте ещё раз."),
+        403: ("Доступ запрещён", "Этот раздел доступен только администратору."),
         404: ("Страница не найдена", "Возможно, запись уже удалили или ссылка набрана с ошибкой."),
         405: ("Действие недоступно", "Этот адрес не поддерживает такой тип запроса."),
         500: ("Что-то пошло не так", "На сервере произошла ошибка. Мы уже в курсе — "
