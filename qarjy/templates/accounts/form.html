@@ -8,7 +8,6 @@
   <div>
     <a class="back-link" href="{{ url_for('accounts.index') }}">{{ ui.icon('arrow_back', 'sm') }}Счета</a>
     <h1>{{ 'Изменить счёт' if acc else 'Новый счёт' }}</h1>
-    <p class="sub">Карта, наличные, накопления или депозит — где лежат ваши деньги</p>
   </div>
 </div>
 
@@ -34,9 +33,8 @@
     </div>
 
     <div class="form-section form-grid">
-      {{ ui.field('name', 'Название счёта', form, errors, required=True, lead='badge',
-                  attrs='maxlength="40" minlength="2" autocomplete="off" data-preview="name"', help='Например: Kaspi Gold, Наличные') }}
-      {{ ui.field('initial_balance', 'Начальный баланс', form, errors, lead='account_balance', suffix='₸',
+      {{ ui.field('name', 'Название счёта', form, errors, required=True, attrs='maxlength="40" minlength="2" autocomplete="off" data-preview="name"', help='Например: Kaspi Gold, Наличные') }}
+      {{ ui.field('initial_balance', 'Начальный баланс', form, errors, suffix='₸',
                   attrs='inputmode="decimal" data-type="amount" data-allow-negative data-allow-zero data-preview="balance"', help='Сколько было на счёте при создании') }}
     </div>
 
@@ -62,14 +60,5 @@
     </div>
   </form>
 
-  <aside class="aside-card">
-    <article class="wallet" style="--c: {{ cur_color }}" id="acc-preview">
-      <div class="wallet-top"><span class="wallet-kind"><span class="msr" data-pv-kind-icon>{{ ACCOUNT_KINDS[cur_kind].icon }}</span><span data-pv-kind>{{ ACCOUNT_KINDS[cur_kind].label }}</span></span></div>
-      <div class="wallet-chip"></div>
-      <div class="wallet-name" data-pv-name>{{ form.get('name') or 'Новый счёт' }}</div>
-      <div class="wallet-balance" data-pv-balance>{{ form.get('initial_balance') or '0' }} ₸</div>
-      <div class="wallet-meta">Предпросмотр карточки</div>
-    </article>
-  </aside>
 </div>
 {% endblock %}

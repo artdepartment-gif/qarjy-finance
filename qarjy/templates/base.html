@@ -49,7 +49,6 @@
       {{ ui.icon('search') }}
       <input type="search" name="q" value="{{ request.args.get('q', '') if bp == 'transactions' else '' }}"
              placeholder="Поиск по операциям" aria-label="Поиск по операциям" maxlength="100">
-      <kbd class="muted body-sm" style="padding:0 8px">/</kbd>
     </form>
     <div class="topbar-actions">
       <button class="icon-btn state" id="theme-toggle" type="button" aria-label="Сменить тему" title="Сменить тему">
@@ -72,10 +71,6 @@
   <main class="main" id="main">
     <div class="page">
       {% block content %}{% endblock %}
-      <footer class="footer">
-        <span><span class="g-dots"><i style="background:#4285F4"></i><i style="background:#EA4335"></i><i style="background:#FBBC04"></i><i style="background:#34A853"></i></span>Qarjy · Personal Finance Management System</span>
-        <span>Flask · SQLite · Material Design 3</span>
-      </footer>
     </div>
   </main>
 

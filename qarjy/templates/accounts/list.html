@@ -5,9 +5,9 @@
 <div class="page-head">
   <div>
     <h1>Счета</h1>
-    <p class="sub">Общий баланс: <b class="tabular" style="color:var(--md-on-surface)">{{ total|money }}</b> · баланс = начальная сумма + доходы − расходы</p>
+    <p class="sub">Всего: <b class="tabular">{{ total|money }}</b></p>
   </div>
-  <a class="fab extended state" href="{{ url_for('accounts.create') }}">{{ ui.icon('add') }}Новый счёт</a>
+  <a class="btn btn-filled state" href="{{ url_for('accounts.create') }}">{{ ui.icon('add') }}Новый счёт</a>
 </div>
 
 <div class="wallet-grid">
@@ -19,29 +19,13 @@
          ('По счёту «' ~ a.name ~ '» есть операции (' ~ a.tx_count ~ '). Удаление будет отклонено, чтобы история не потерялась.') if a.tx_count
          else ('Счёт «' ~ a.name ~ '» будет удалён из базы данных.'), 'icon-btn sm state') }}
     </div>
-    <div class="wallet-top"><span class="wallet-kind">{{ ui.icon(ACCOUNT_KINDS[a.kind].icon) }}{{ ACCOUNT_KINDS[a.kind].label }}</span></div>
-    {% if a.kind == 'card' %}<div class="wallet-chip"></div>{% endif %}
-    <div class="wallet-name">{{ a.name }}</div>
+    <span class="wallet-kind">{{ ui.icon(ACCOUNT_KINDS[a.kind].icon) }}{{ ACCOUNT_KINDS[a.kind].label }}</span>
+    <a class="wallet-name" href="{{ url_for('transactions.index', account=a.id) }}">{{ a.name }}</a>
     <div class="wallet-balance">{{ a.balance|money }}</div>
-    <div class="wallet-meta">{{ a.tx_count }} {{ plural(a.tx_count, 'операция', 'операции', 'операций') }} · старт {{ a.initial_balance|compact }}</div>
-    <a href="{{ url_for('transactions.index', account=a.id) }}" class="visually-hidden">Операции по счёту {{ a.name }}</a>
+    <div class="wallet-meta">{{ a.tx_count }} {{ plural(a.tx_count, 'операция', 'операции', 'операций') }}</div>
   </article>
+  {% else %}
+  <div class="card">{{ ui.empty('account_balance_wallet', 'Счетов нет', 'Добавьте карту или наличные.', url_for('accounts.create'), 'Новый счёт') }}</div>
   {% endfor %}
-  <a class="wallet-add" href="{{ url_for('accounts.create') }}">{{ ui.icon('add_card') }}<span class="label-lg">Добавить счёт</span></a>
 </div>
-
-{% if accounts %}
-<section class="card" style="margin-top:16px;padding:8px">
-  <div class="list">
-    {% for a in accounts %}
-    <a class="list-item" href="{{ url_for('transactions.index', account=a.id) }}">
-      {{ ui.cat_avatar(ACCOUNT_KINDS[a.kind].icon, a.color) }}
-      <div class="li-main"><div class="li-title">{{ a.name }}</div><div class="li-sub">{{ ACCOUNT_KINDS[a.kind].label }}<i class="dot"></i>создан {{ a.created_at|rudate(relative=False) }}</div></div>
-      <div class="li-trail"><div class="amount">{{ a.balance|money }}</div><div class="body-sm muted">{{ ((a.balance / total * 100) if total > 0 else 0)|round|int }}% от общего</div></div>
-      {{ ui.icon('chevron_right', 'muted') }}
-    </a>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
 {% endblock %}

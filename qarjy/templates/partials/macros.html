@@ -99,7 +99,7 @@
   {{ cat_avatar(t.icon, t.color) }}
   <div class="li-main">
     <div class="li-title">{{ t.description }}</div>
-    <div class="li-sub"><span>{{ t.category }}</span><i class="dot"></i><span>{{ t.account }}</span>{% if t.note %}<i class="dot"></i><span>{{ t.note }}</span>{% endif %}</div>
+    <div class="li-sub"><span>{{ t.category }}</span><i class="dot"></i><span>{{ t.account }}</span></div>
   </div>
   <div class="li-actions">
     <a class="icon-btn sm state" href="{{ url_for('transactions.edit', tx_id=t.id, next=next_url) }}" title="Изменить" aria-label="Изменить">{{ icon('edit') }}</a>

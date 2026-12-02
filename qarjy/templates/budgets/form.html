@@ -6,7 +6,6 @@
   <div>
     <a class="back-link" href="{{ url_for('budgets.index') }}">{{ ui.icon('arrow_back', 'sm') }}Бюджеты</a>
     <h1>{{ 'Бюджет «' ~ budget.name ~ '»' if budget else 'Новый бюджет' }}</h1>
-    <p class="sub">Один лимит на категорию — он действует каждый месяц</p>
   </div>
 </div>
 
@@ -32,7 +31,7 @@
     </div>
 
     <div class="form-section">
-      {{ ui.field('monthly_limit', 'Лимит в месяц', form, errors, required=True, lead='donut_large', suffix='₸',
+      {{ ui.field('monthly_limit', 'Лимит в месяц', form, errors, required=True, suffix='₸',
                   attrs='inputmode="decimal" data-type="amount"', help='Например: 50 000') }}
       <div class="chip-row" style="margin-top:12px" aria-label="Быстрый выбор">
         {% for v in [10000, 25000, 50000, 100000] %}
@@ -50,13 +49,5 @@
       <button class="btn btn-filled state" type="submit">{{ ui.icon('check') }}{{ 'Сохранить' if budget else 'Создать' }}</button>
     </div>
   </form>
-  <aside class="card card-filled aside-card">
-    <div class="insights-head" style="margin-bottom:8px">{{ ui.sparkle('sp-b') }}<h2 class="title-lg">Как это работает</h2></div>
-    <div class="tips"><ul>
-      <li>{{ ui.icon('calendar_month') }}<span>Лимит сравнивается с расходами категории за каждый календарный месяц.</span></li>
-      <li>{{ ui.icon('warning') }}<span>При 80% использования бюджет помечается «Близко к лимиту».</span></li>
-      <li>{{ ui.icon('auto_awesome') }}<span>Превышения появляются в «Умной аналитике» на главной.</span></li>
-    </ul></div>
-  </aside>
 </div>
 {% endblock %}

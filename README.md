@@ -14,25 +14,20 @@
 | Фреймворк | Flask 3 (Blueprints, Jinja2) |
 | База данных | SQLite (файл `instance/qarjy.sqlite3`) |
 | Интерфейс | HTML + CSS (Material 3 tokens) + Vanilla JS, без сторонних библиотек |
-| Шрифты | Google Sans Flex, Roboto Flex, Material Symbols Rounded (лежат в проекте — работает без интернета) |
+| Шрифты | Onest (латиница, кириллица, казахские буквы, ₸) и Material Symbols Rounded — лежат в проекте, работает без интернета |
 | Тесты | pytest |
 
-## Запуск в VS Code
+## Запуск в VS Code (macOS)
 
 ```bash
-# 1. открыть папку проекта в VS Code, затем в терминале:
-python -m venv .venv
-
-# 2. активировать окружение
-.venv\Scripts\activate          # Windows
-source .venv/bin/activate       # macOS / Linux
-
-# 3. установить зависимости
+cd qarjy-finance
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-
-# 4. запустить
-python run.py
+python run.py            # или: PORT=8000 python run.py, если порт 5000 занят AirPlay
 ```
+
+Windows: `python -m venv .venv`, затем `.venv\Scripts\activate`.
 
 Откройте **http://127.0.0.1:5000**. При первом запуске база создаётся автоматически и заполняется демо-данными (≈190 операций за 6 месяцев).
 
@@ -46,6 +41,26 @@ flask --app run seed-db     # заполнить пустую базу демо-
 flask --app run reset-db    # удалить всё и заполнить заново
 pip install -r requirements-dev.txt && python -m pytest   # тесты
 ```
+
+## Публикация в интернете
+
+**Временная ссылка прямо с компьютера (Cloudflare Tunnel)** — сайт работает, пока открыт терминал:
+
+```bash
+brew install cloudflared
+PORT=8000 python run.py                        # в первом окне терминала
+cloudflared tunnel --url http://127.0.0.1:8000  # во втором окне
+```
+
+В выводе появится адрес вида `https://случайные-слова.trycloudflare.com`.
+
+**Бесплатный хостинг Render** (домен `qarjy-finance.onrender.com`):
+
+1. Загрузите проект на GitHub.
+2. На [render.com](https://render.com) → **New → Blueprint** → выберите репозиторий. Настройки берутся из `render.yaml`.
+3. Через 2–3 минуты сайт доступен по адресу `https://qarjy-finance.onrender.com` (или похожему).
+
+На бесплатном тарифе Render диск временный: после перезапуска сервиса база вернётся к демо-данным. Для защиты проекта это нормально; на своём компьютере данные сохраняются всегда.
 
 ## База данных
 
@@ -110,16 +125,16 @@ erDiagram
 ## Дизайн
 
 - Цветовые роли, формы, типографика и motion из **Material 3**; тёмная тема в палитре Gemini (`#131314`).
-- Gemini-градиент (синий → фиолетовый → розовый) в приветствии, логотипе и карточке «Умная аналитика» с анимированной рамкой.
+- Gemini-градиент (синий → фиолетовый → розовый) в приветствии и логотипе.
 - Компоненты: navigation rail с индикатором, FAB, outlined text fields с плавающей подписью, segmented buttons, filter chips, snackbar, dialog, ripple-эффект.
 - Счета — карточки в стиле Google Wallet; графики нарисованы на чистом SVG.
-- «Умная аналитика» — подсказки, рассчитанные по правилам из ваших данных (главная статья расходов, сравнение с прошлым месяцем, превышение бюджетов, доля сбережений, прогноз). Внешний ИИ не используется.
+- «Аналитика месяца» — подсказки, рассчитанные по правилам из ваших данных (главная статья расходов, сравнение с прошлым месяцем, превышение бюджетов, доля сбережений, прогноз). Внешний ИИ не используется.
 
 | Тёмная тема | Форма операции |
 |---|---|
 | ![](docs/screenshots/dashboard-dark.png) | ![](docs/screenshots/transaction-form.png) |
-| **Бюджеты** | **Валидация** |
-| ![](docs/screenshots/budgets.png) | ![](docs/screenshots/validation.png) |
+| **Бюджеты** | **Операции** |
+| ![](docs/screenshots/budgets.png) | ![](docs/screenshots/transactions.png) |
 
 ## Структура
 
@@ -127,6 +142,7 @@ erDiagram
 qarjy-finance/
 ├── run.py                  # точка входа
 ├── requirements.txt
+├── render.yaml           # настройки хостинга Render
 ├── qarjy/
 │   ├── __init__.py         # create_app, CSRF, обработчики ошибок
 │   ├── db.py               # подключение к SQLite, CLI-команды

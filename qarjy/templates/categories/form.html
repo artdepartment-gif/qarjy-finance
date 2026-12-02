@@ -8,7 +8,6 @@
   <div>
     <a class="back-link" href="{{ request.args.get('next') or url_for('categories.index') }}">{{ ui.icon('arrow_back', 'sm') }}Категории</a>
     <h1>{{ 'Изменить категорию' if cat else 'Новая категория' }}</h1>
-    <p class="sub">Название, тип, иконка и цвет — так категория будет выглядеть в списках и диаграммах</p>
   </div>
 </div>
 
@@ -29,8 +28,7 @@
     </div>
 
     <div class="form-section">
-      {{ ui.field('name', 'Название', form, errors, required=True, lead='label',
-                  attrs='maxlength="40" minlength="2" autocomplete="off" data-preview="name"', help='От 2 до 40 символов, без повторов') }}
+      {{ ui.field('name', 'Название', form, errors, required=True, attrs='maxlength="40" minlength="2" autocomplete="off" data-preview="name"', help='От 2 до 40 символов, без повторов') }}
     </div>
 
     <div class="form-section field {{ 'invalid' if errors.icon }}" data-field="icon">
@@ -67,18 +65,5 @@
     </div>
   </form>
 
-  <aside class="card card-filled aside-card">
-    <h2 class="title-md muted" style="margin-bottom:12px">Предпросмотр</h2>
-    <div class="preview-tile" id="cat-preview" style="background:var(--card)">
-      <span class="cat-avatar lg" style="--c: {{ cur_color }}" data-pv-avatar><span class="msr" data-pv-icon>{{ cur_icon }}</span></span>
-      <div class="li-main">
-        <div class="tile-name" data-pv-name>{{ form.get('name') or 'Название категории' }}</div>
-        <div class="tile-meta">так она будет выглядеть в списке</div>
-      </div>
-    </div>
-    <div class="chip-row" style="margin-top:16px">
-      <span class="chip assist" data-pv-chip><span class="swatch-dot" style="width:10px;height:10px;border-radius:50%;background:{{ cur_color }}" data-pv-dot></span><span data-pv-name>{{ form.get('name') or 'Категория' }}</span></span>
-    </div>
-  </aside>
 </div>
 {% endblock %}

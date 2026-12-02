@@ -1,0 +1,15 @@
+# Render.com Blueprint — бесплатный хостинг с доменом *.onrender.com
+services:
+  - type: web
+    name: qarjy-finance
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn run:app --bind 0.0.0.0:$PORT --workers 2
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: PYTHON_VERSION
+        value: 3.12.7

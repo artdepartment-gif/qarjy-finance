@@ -286,7 +286,7 @@
     const host = $("#bar-chart");
     if (!host || !data) return;
     host.innerHTML = "";
-    const W = Math.max(host.clientWidth, 300), H = 260, pad = { l: 56, r: 8, t: 12, b: 28 };
+    const W = Math.max(host.clientWidth, 280), H = 220, pad = { l: 56, r: 8, t: 12, b: 28 };
     const s = data.series;
     const max = Math.max(1, ...s.map((d) => Math.max(d.income, d.expense)));
     const nice = (() => { const p = Math.pow(10, Math.floor(Math.log10(max))); return Math.ceil(max / p / 2) * 2 * p; })();

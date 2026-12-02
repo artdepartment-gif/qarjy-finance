@@ -6,154 +6,101 @@
 <section class="hero">
   <div>
     <h1 class="hero-greet"><span class="gemini-text">{{ greeting }}!</span></h1>
-    <p class="hero-sub">Вот как обстоят ваши финансы{{ ' в этом месяце' if is_current else '' }}</p>
+    <p class="hero-sub">Ваши финансы за {{ month_title|lower }}</p>
   </div>
   {{ ui.month_switch('dashboard.index', month_title, prev_month, next_month, is_current) }}
 </section>
 
 <section class="stats" aria-label="Ключевые показатели">
   <a class="card stat balance" href="{{ url_for('accounts.index') }}">
-    <div class="stat-top">
-      <span class="stat-label">Общий баланс</span>
-      <span class="stat-icon">{{ ui.icon('account_balance_wallet') }}</span>
-    </div>
-    <div class="stat-value" data-count="{{ total_balance }}">{{ total_balance|money }}</div>
-    <div class="stat-foot">{{ accounts|length }} {{ plural(accounts|length, 'счёт', 'счёта', 'счетов') }} · на сегодня</div>
+    <span class="stat-label">Общий баланс</span>
+    <span class="stat-value">{{ total_balance|money }}</span>
+    <span class="stat-foot">{{ accounts|length }} {{ plural(accounts|length, 'счёт', 'счёта', 'счетов') }}</span>
   </a>
   <div class="card stat">
-    <div class="stat-top">
-      <span class="stat-label">Доходы</span>
-      <span class="stat-icon si-income">{{ ui.icon('south_west') }}</span>
-    </div>
-    <div class="stat-value" data-count="{{ totals.income }}">{{ totals.income|money }}</div>
-    <div class="stat-foot">{{ month_title }}</div>
+    <span class="stat-label">{{ ui.icon('south_west', 'xs si-income') }}Доходы</span>
+    <span class="stat-value">{{ totals.income|money }}</span>
+    <span class="stat-foot">за месяц</span>
   </div>
   <div class="card stat">
-    <div class="stat-top">
-      <span class="stat-label">Расходы</span>
-      <span class="stat-icon si-expense">{{ ui.icon('north_east') }}</span>
-    </div>
-    <div class="stat-value" data-count="{{ totals.expense }}">{{ totals.expense|money }}</div>
-    <div class="stat-foot">{{ totals.count }} {{ plural(totals.count, 'операция', 'операции', 'операций') }}</div>
-  </div>
-  <div class="card stat">
-    <div class="stat-top">
-      <span class="stat-label">Сбережения</span>
-      <span class="stat-icon si-save">{{ ui.icon('savings') }}</span>
-    </div>
-    <div class="stat-value">{{ (savings_rate ~ '%') if savings_rate is not none else '—' }}</div>
-    <div class="stat-foot">{{ totals.net|money(sign=True) }} за месяц</div>
+    <span class="stat-label">{{ ui.icon('north_east', 'xs si-expense') }}Расходы</span>
+    <span class="stat-value">{{ totals.expense|money }}</span>
+    <span class="stat-foot">{% if savings_rate is not none %}сэкономлено {{ savings_rate }}% дохода{% else %}за месяц{% endif %}</span>
   </div>
 </section>
 
 {% if insights %}
-<section class="insights" aria-label="Аналитика">
-  <div class="insights-inner">
-    <div class="insights-head">
-      {{ ui.sparkle('sp-dash') }}
-      <div>
-        <h2><span class="gemini-text">Умная аналитика</span></h2>
-        <div class="sub">Выводы рассчитаны автоматически по вашим операциям</div>
-      </div>
-    </div>
-    <div class="insight-grid">
-      {% for tip in insights %}
-      <div class="insight {{ tip.tone }}">
-        {{ ui.icon(tip.icon) }}
-        <div><b>{{ tip.title }}</b><p>{{ tip.text }}</p></div>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
+<section class="card insights" aria-label="Аналитика">
+  <div class="insights-head">{{ ui.sparkle('sp-dash') }}<h2>Аналитика месяца</h2></div>
+  <ul class="insight-list">
+    {% for tip in insights[:3] %}
+    <li class="insight {{ tip.tone }}">{{ ui.icon(tip.icon) }}<span><b>{{ tip.title }}.</b> {{ tip.text }}</span></li>
+    {% endfor %}
+  </ul>
 </section>
 {% endif %}
 
 <div class="dash-grid">
   <section class="card col-7">
     <div class="card-head">
-      <div><h2>Динамика</h2><div class="sub">Доходы и расходы за 6 месяцев</div></div>
+      <h2>Доходы и расходы</h2>
       <div class="legend"><span><i style="background:var(--g-blue)"></i>Доходы</span><span><i style="background:var(--gemini-3)"></i>Расходы</span></div>
     </div>
-    <div class="chart" id="bar-chart" role="img" aria-label="Столбчатая диаграмма доходов и расходов по месяцам"></div>
+    <div class="chart" id="bar-chart" role="img" aria-label="Доходы и расходы за 6 месяцев"></div>
   </section>
 
   <section class="card col-5">
     <div class="card-head">
-      <div><h2>Структура расходов</h2><div class="sub">{{ month_title }}</div></div>
-      <a class="btn btn-text state" href="{{ url_for('categories.index') }}">Все</a>
+      <h2>На что уходят деньги</h2>
     </div>
     {% if breakdown %}
     <div class="donut-wrap">
       <div class="donut" id="donut">
         <div class="donut-center"><span>Расходы</span><b>{{ totals.expense|compact }}</b></div>
       </div>
-      <div class="cat-bars">
-        {% set top = breakdown[0].total %}
-        {% for c in breakdown %}
-        <a class="cat-bar-row" href="{{ url_for('transactions.index', category=c.id, date_from=month ~ '-01') }}" style="color:inherit;text-decoration:none">
-          <span class="name"><i class="swatch-dot" style="background:{{ c.color }}"></i><span>{{ c.name }}</span></span>
-          <span class="tabular">{{ c.total|money }}</span>
-          <span class="progress"><span style="--w: {{ (c.total / top * 100)|round(1) }}%; --c: {{ c.color }}"></span></span>
-        </a>
+      <ul class="legend-list">
+        {% for c in breakdown[:5] %}
+        <li><i style="background:{{ c.color }}"></i><span class="nm">{{ c.name }}</span><span class="tabular">{{ c.total|money }}</span></li>
         {% endfor %}
-      </div>
+      </ul>
     </div>
     {% else %}
-      {{ ui.empty('pie_chart', 'Пока нет расходов', 'Добавьте первую операцию — и здесь появится структура трат.', url_for('transactions.create'), 'Добавить') }}
+      {{ ui.empty('pie_chart', 'Пока нет расходов', 'Добавьте операцию — здесь появится структура трат.') }}
     {% endif %}
   </section>
 
   <section class="card col-7">
     <div class="card-head">
-      <div><h2>Последние операции</h2><div class="sub">{{ month_title }}</div></div>
-      <a class="btn btn-text state" href="{{ url_for('transactions.index') }}">Все операции {{ ui.icon('arrow_forward', 'xs') }}</a>
+      <h2>Последние операции</h2>
+      <a class="btn btn-text state" href="{{ url_for('transactions.index') }}">Все</a>
     </div>
     {% if recent %}
     <div class="list">
-      {% for t in recent %}{{ ui.tx_row(t, request.full_path) }}{% endfor %}
+      {% for t in recent[:5] %}{{ ui.tx_row(t, request.full_path) }}{% endfor %}
     </div>
     {% else %}
-      {{ ui.empty('receipt_long', 'Нет операций за этот месяц', 'Запишите доход или расход, чтобы видеть картину целиком.', url_for('transactions.create'), 'Новая операция') }}
+      {{ ui.empty('receipt_long', 'Нет операций', 'В этом месяце операций ещё нет.', url_for('transactions.create'), 'Добавить') }}
     {% endif %}
   </section>
 
-  <div class="col-5" style="display:flex;flex-direction:column;gap:16px">
-    <section class="card">
-      <div class="card-head">
-        <div><h2>Бюджеты</h2><div class="sub">Лимиты на {{ month_title|lower }}</div></div>
-        <a class="btn btn-text state" href="{{ url_for('budgets.index', month=month) }}">Открыть</a>
+  <section class="card col-5">
+    <div class="card-head">
+      <h2>Бюджеты</h2>
+      <a class="btn btn-text state" href="{{ url_for('budgets.index', month=month) }}">Все</a>
+    </div>
+    {% if budgets %}
+    <div class="budget-mini">
+      {% for b in budgets[:4] %}
+      <div class="bm-row">
+        <div class="bm-top"><span class="nm">{{ b.name }}</span><span class="tabular {{ 'over-text' if b.status == 'over' else 'muted' }}">{{ b.used }}%</span></div>
+        <span class="progress {{ b.status }}"><span style="--w: {{ [b.used, 100]|min }}%; --c: {{ b.color }}"></span></span>
       </div>
-      {% if budgets %}
-      <div class="cat-bars">
-        {% for b in budgets[:5] %}
-        <div class="cat-bar-row">
-          <span class="name">{{ ui.cat_avatar(b.icon, b.color) }}<span>{{ b.name }}</span></span>
-          <span class="tabular {{ 'muted' if b.status == 'ok' }}" style="{{ 'color:var(--md-error)' if b.status == 'over' }}">{{ b.spent|compact }} / {{ b.monthly_limit|compact }}</span>
-          <span class="progress {{ b.status }}"><span style="--w: {{ [b.used, 100]|min }}%; --c: {{ b.color }}"></span></span>
-        </div>
-        {% endfor %}
-      </div>
-      {% else %}
-        {{ ui.empty('donut_large', 'Бюджетов нет', 'Задайте лимит на категорию — мы подскажем, когда он близок.', url_for('budgets.create'), 'Создать бюджет') }}
-      {% endif %}
-    </section>
-
-    <section class="card">
-      <div class="card-head">
-        <div><h2>Счета</h2><div class="sub">Баланс на сегодня</div></div>
-        <a class="btn btn-text state" href="{{ url_for('accounts.index') }}">Управлять</a>
-      </div>
-      <div class="wallet-grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">
-        {% for a in accounts %}
-        <a class="wallet mini" style="--c: {{ a.color }}; text-decoration:none" href="{{ url_for('transactions.index', account=a.id) }}">
-          <span class="wallet-kind">{{ ui.icon(ACCOUNT_KINDS[a.kind].icon) }}{{ ACCOUNT_KINDS[a.kind].label }}</span>
-          <span class="wallet-name">{{ a.name }}</span>
-          <span class="wallet-balance">{{ a.balance|money }}</span>
-        </a>
-        {% endfor %}
-      </div>
-    </section>
-  </div>
+      {% endfor %}
+    </div>
+    {% else %}
+      {{ ui.empty('donut_large', 'Бюджетов нет', 'Задайте лимит на категорию расходов.', url_for('budgets.create'), 'Создать') }}
+    {% endif %}
+  </section>
 </div>
 
 <script type="application/json" id="chart-data">{{ chart|tojson }}</script>

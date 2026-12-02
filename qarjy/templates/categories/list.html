@@ -1,67 +1,37 @@
 {% extends 'base.html' %}
 {% import 'partials/macros.html' as ui with context %}
 {% block title %}Категории{% endblock %}
-
+{% block content %}
 {% macro tiles(items, ctype) %}
 <div class="tile-grid">
   {% for c in items %}
   <article class="card tile">
-    <div class="tile-top">
-      {{ ui.cat_avatar(c.icon, c.color, 'lg') }}
-      <div class="li-main">
-        <div class="tile-name">{{ c.name }}</div>
-        <div class="tile-meta">{{ c.tx_count }} {{ plural(c.tx_count, 'операция', 'операции', 'операций') }} · всего {{ c.total|compact }}</div>
-      </div>
-      <div class="tile-actions">
-        <a class="icon-btn sm state" href="{{ url_for('categories.edit', cat_id=c.id) }}" title="Изменить" aria-label="Изменить {{ c.name }}">{{ ui.icon('edit') }}</a>
-        {% if c.tx_count %}
-          {{ ui.delete_button(url_for('categories.delete', cat_id=c.id), 'Удалить категорию?',
-             'В категории «' ~ c.name ~ '» есть операции (' ~ c.tx_count ~ '). Удаление будет отклонено, чтобы не потерять данные — сначала перенесите или удалите их.') }}
-        {% else %}
-          {{ ui.delete_button(url_for('categories.delete', cat_id=c.id), 'Удалить категорию?',
-             'Категория «' ~ c.name ~ '» будет удалена из базы данных.') }}
-        {% endif %}
-      </div>
-    </div>
-    <div class="tile-foot">
-      <div>
-        <div class="tile-meta" style="margin:0">В этом месяце</div>
-        <div class="tile-amount {{ 'amount income' if ctype == 'income' and c.month_total }}">{{ c.month_total|money }}</div>
-      </div>
-      {% if c.monthly_limit %}
-        <span class="pill neutral">{{ ui.icon('donut_large') }}лимит {{ c.monthly_limit|compact }}</span>
-      {% endif %}
-      <a class="btn btn-text state" href="{{ url_for('transactions.index', category=c.id) }}">Операции</a>
+    {{ ui.cat_avatar(c.icon, c.color) }}
+    <a class="li-main tile-link" href="{{ url_for('transactions.index', category=c.id) }}">
+      <div class="tile-name">{{ c.name }}</div>
+      <div class="tile-meta">{{ c.tx_count }} {{ plural(c.tx_count, 'операция', 'операции', 'операций') }}</div>
+    </a>
+    <div class="tile-actions">
+      <a class="icon-btn sm state" href="{{ url_for('categories.edit', cat_id=c.id) }}" title="Изменить" aria-label="Изменить {{ c.name }}">{{ ui.icon('edit') }}</a>
+      {{ ui.delete_button(url_for('categories.delete', cat_id=c.id), 'Удалить категорию?',
+         ('В категории «' ~ c.name ~ '» есть операции (' ~ c.tx_count ~ '). Удаление будет отклонено, чтобы не потерять данные.') if c.tx_count
+         else ('Категория «' ~ c.name ~ '» будет удалена из базы данных.')) }}
     </div>
   </article>
   {% endfor %}
-  <a class="wallet-add" style="aspect-ratio:auto;min-height:150px" href="{{ url_for('categories.create', type=ctype) }}">
-    {{ ui.icon('add_circle') }}<span class="label-lg">Новая категория {{ 'расходов' if ctype == 'expense' else 'доходов' }}</span>
-  </a>
 </div>
 {% endmacro %}
 
-{% block content %}
 <div class="page-head">
   <div>
     <h1>Категории</h1>
-    <p class="sub">Таблица <code>categories</code> связана с операциями через внешний ключ</p>
+    <p class="sub">{{ expense|length }} расходов · {{ income|length }} доходов</p>
   </div>
-  <div class="chip-row">
-    <form method="get" class="searchbar" style="height:48px;min-width:260px" role="search">
-      {{ ui.icon('search') }}
-      <input type="search" name="q" value="{{ q }}" placeholder="Найти категорию" aria-label="Найти категорию" maxlength="60">
-    </form>
-    <a class="fab extended state" href="{{ url_for('categories.create') }}">{{ ui.icon('add') }}Категория</a>
-  </div>
+  <a class="btn btn-filled state" href="{{ url_for('categories.create') }}">{{ ui.icon('add') }}Категория</a>
 </div>
 
-{% if not expense and not income and q %}
-  <div class="card">{{ ui.empty('search_off', 'Ничего не найдено', 'Нет категорий с названием «' ~ q ~ '».') }}</div>
-{% else %}
-  <h2 class="section-title">{{ ui.icon('north_east', 'sm') }}Расходы <span class="count">· {{ expense|length }}</span></h2>
-  {{ tiles(expense, 'expense') }}
-  <h2 class="section-title">{{ ui.icon('south_west', 'sm') }}Доходы <span class="count">· {{ income|length }}</span></h2>
-  {{ tiles(income, 'income') }}
-{% endif %}
+<h2 class="section-title">Расходы</h2>
+{{ tiles(expense, 'expense') }}
+<h2 class="section-title">Доходы</h2>
+{{ tiles(income, 'income') }}
 {% endblock %}
